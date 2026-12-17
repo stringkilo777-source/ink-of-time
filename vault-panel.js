@@ -55,8 +55,13 @@
   }
 
   /* =========================================================
-     酒馆 #chat 美化 CSS 作用域镜像器（让收藏阅览室 100% 拥有酒馆原楼层美化样式！）
+     安全美化 CSS 作用域镜像器（严格只映射 #chat 子代元素，绝不继承 #chat 自身锁高与锁滚动！）
      ========================================================= */
+  function rewriteChatChildRulesOnly(cssBlock) {
+    /* 仅匹配 #chat 后跟空格或 > 的子元素选择器（如 #chat .mes），跳过单独的 #chat { height:100vh; overflow:hidden } */
+    return String(cssBlock || '').replace(/#chat(?=\s+[.#a-zA-Z\[*>])/g, '.iot-chat-mirror');
+  }
+
   function syncChatScopedCssMirror() {
     var styleId = 'iot-chat-css-mirror';
     var mirror = document.getElementById(styleId);
@@ -67,26 +72,24 @@
     }
 
     var collected = [];
-    /* 1. 扫描所有页面内联 <style>（包括酒馆自定义 CSS、正则美化全局样式、主题样式） */
     var styleTags = document.querySelectorAll('style');
     for (var i = 0; i < styleTags.length; i++) {
       var st = styleTags[i];
-      if (st.id === styleId || st.id === 'iot-cloud-fonts-style') continue;
+      if (st.id === styleId || st.id === 'iot-font-penetration-style') continue;
       var txt = st.textContent || '';
       if (txt.indexOf('#chat') >= 0) {
-        collected.push(txt.replace(/#chat\b/g, '.iot-chat-mirror'));
+        collected.push(rewriteChatChildRulesOnly(txt));
       }
     }
 
-    /* 2. 扫描同源样式表规则 */
     for (var s = 0; s < document.styleSheets.length; s++) {
       try {
         var rules = document.styleSheets[s].cssRules;
         if (!rules) continue;
         for (var r = 0; r < rules.length; r++) {
           var cssText = rules[r].cssText || '';
-          if (cssText.indexOf('#chat') >= 0) {
-            collected.push(cssText.replace(/#chat\b/g, '.iot-chat-mirror'));
+          if (cssText.indexOf('#chat ') >= 0 || cssText.indexOf('#chat>') >= 0) {
+            collected.push(rewriteChatChildRulesOnly(cssText));
           }
         }
       } catch (e) {}
@@ -96,10 +99,9 @@
   }
 
   /* =========================================================
-     纯收藏楼层导回原聊天引擎（支持：① 覆盖原楼层不留滑动页；② 作为新消息发送文末）
+     纯收藏楼层导回原聊天引擎（覆盖原楼不留滑动页 / 作为新消息发至文末）
      ========================================================= */
   async function persistAndRefreshMessage(ctx, mesIndex, newRawText) {
-    /* 尝试更新当前可见 DOM 楼层 */
     var domMes = document.querySelector('#chat .mes[mesid="' + mesIndex + '"]');
     if (domMes) {
       var textBox = domMes.querySelector('.mes_text');
@@ -115,7 +117,6 @@
       }
     }
 
-    /* 触发酒馆渲染事件，唤醒正则与前端助手重新渲染小剧场 */
     try {
       var evSrc = ctx.eventSource || window.eventSource;
       var evTypes = ctx.event_types || window.event_types;
@@ -127,7 +128,6 @@
       }
     } catch (e) {}
 
-    /* 执行全方法保存链落盘 */
     try { if (typeof ctx.saveChat === 'function') await ctx.saveChat(); } catch (e) {}
     try { if (typeof window.saveChatConditional === 'function') await window.saveChatConditional(); } catch (e) {}
     try { if (typeof window.saveChat === 'function') await window.saveChat(); } catch (e) {}
@@ -147,13 +147,12 @@
 
     var msg = ctx.chat[targetIdx];
     msg.mes = contentToWrite;
-    /* 彻底清理多余滑动页，只保留当前单一干净文本（完全贴合同楼重 roll 不留滑动页习惯！） */
     msg.swipes = [contentToWrite];
     msg.swipe_id = 0;
     if (msg.swipe_info) msg.swipe_info = [msg.swipe_info[0] || {}];
 
     await persistAndRefreshMessage(ctx, targetIdx, contentToWrite);
-    IOT.toast('已干净覆盖回 #' + targetIdx + ' 楼（已清除多余滑动页）！');
+    IOT.toast('已干净覆盖回 #' + targetIdx + ' 楼（无多余滑动页）！');
     return true;
   }
 
@@ -334,7 +333,7 @@
     return res;
   }
 
-  /* 快捷藏楼弹窗（自动标出 ★ 已收藏） */
+  /* 快捷藏楼弹窗（严格 await IndexedDB 真实写入完成再弹提示！） */
   function openQuickCollectModal() {
     var sub = ensureSubModal();
     var ctx = IOT.getCtx();
@@ -374,7 +373,7 @@
         '</div>' +
         '<div class="iot-ws-body" style="display:flex;flex-direction:column;gap:10px;">' +
           '<div class="iot-clip-card" style="padding:11px;">' +
-            '<div style="font-size:12px;font-weight:600;color:var(--iot-accent);">方式一：按楼层号或区间精准收录（自动跳过重复）</div>' +
+            '<div style="font-size:12px;font-weight:600;color:var(--iot-accent);">方式一：按楼层号或区间精准收录（IndexedDB 大容量直存）</div>' +
             '<div style="display:flex;gap:6px;margin-top:4px;">' +
               '<input type="text" class="iot-input" id="iot-qc-range" style="flex:1;min-width:0;" placeholder="输入如：12 或 50-55 或 726,728"/>' +
               '<button type="button" class="iot-pill-btn iot-primary" id="iot-qc-range-btn">收录</button>' +
@@ -411,37 +410,39 @@
     });
 
     function finishBatchResult(res) {
+      if (!res || !res.ok) return;
       closeSubModal();
       if (document.getElementById('iot-modal-mask').classList.contains('iot-open')) renderBody();
       if (res.added === 0 && res.skipped > 0) {
         IOT.toast('所选 ' + res.skipped + ' 层均已收藏过，未重复添加');
       } else {
-        IOT.toast('新收录 ' + res.added + ' 层' + (res.skipped ? '（已自动跳过 ' + res.skipped + ' 层重复）' : ''));
+        IOT.toast('成功落盘收录 ' + res.added + ' 层' + (res.skipped ? '（跳过 ' + res.skipped + ' 层重复）' : ''));
       }
     }
 
-    document.getElementById('iot-qc-range-btn').addEventListener('click', function () {
+    document.getElementById('iot-qc-range-btn').addEventListener('click', async function () {
       var val = document.getElementById('iot-qc-range').value;
       var nums = parseFloorRangeInput(val, total);
       if (!nums.length) { IOT.toast('请输入 0 ~ ' + Math.max(0, total - 1) + ' 之间的有效楼层号'); return; }
-      finishBatchResult(IOT.brush ? IOT.brush.collectFloorsByNumbers(nums) : { added: 0, skipped: 0 });
+      var res = IOT.brush ? await IOT.brush.collectFloorsByNumbers(nums) : { added: 0, skipped: 0, ok: false };
+      finishBatchResult(res);
     });
 
-    document.getElementById('iot-qc-chk-btn').addEventListener('click', function () {
+    document.getElementById('iot-qc-chk-btn').addEventListener('click', async function () {
       var cbs = sub.querySelectorAll('.iot-qc-cb:checked');
       var nums = [];
       for (var i = 0; i < cbs.length; i++) nums.push(Number(cbs[i].value));
       if (!nums.length) { IOT.toast('请先勾选未收藏的楼层'); return; }
-      finishBatchResult(IOT.brush ? IOT.brush.collectFloorsByNumbers(nums) : { added: 0, skipped: 0 });
+      var res = IOT.brush ? await IOT.brush.collectFloorsByNumbers(nums) : { added: 0, skipped: 0, ok: false };
+      finishBatchResult(res);
     });
   }
 
   /* =========================================================
-     原貌锁宽等比沙盒阅览室 + 纯楼层编辑与导回原位（覆盖原楼不留滑动页 / 发至文末）
+     丝滑滚屏原貌阅览室（CSS zoom 锁宽不锁高 + 默认放行 iframe 滚屏手势）
      ========================================================= */
-  function activateSandboxScriptsAndDetails(container) {
+  function activateSandboxScripts(container) {
     if (!container) return;
-    /* 重新激活克隆节点内的内联 <script>（让美化卡自带的小剧场/手机切换按钮恢复点击交互！） */
     var scripts = container.querySelectorAll('script');
     for (var i = 0; i < scripts.length; i++) {
       try {
@@ -466,7 +467,8 @@
     var sub = ensureSubModal();
     var displayTitle = item.title || ((item.charName || '藏笺') + (item.mesId ? ' · #' + item.mesId + '楼' : ''));
     var hasSnap = !!item.snapshotImg;
-    var activeMode = 'live'; // 默认进锁宽原貌交互沙盒（可直接点开小剧场且涂鸦严丝合缝），也可切 1:1 静态快照或编辑源码
+    var activeMode = 'live';
+    var iframeClickEnabled = false; /* 默认关闭 iframe 吞手势，保证整页丝滑上下滚动 */
     var overwriteConfirm = false;
 
     sub.innerHTML =
@@ -477,7 +479,7 @@
             '<button type="button" class="iot-pill-btn iot-primary" id="iot-save-title-btn">存名</button>' +
           '</div>' +
           '<div class="iot-ws-actions">' +
-            '<button type="button" class="iot-pill-btn" id="iot-view-exp-btn">' + IOT.svg('image', 14) + '<span>导图</span></button>' +
+            '<button type="button" class="iot-pill-btn" id="iot-view-exp-btn">' + IOT.svg('image', 14) + '<span>超清PNG</span></button>' +
             '<button type="button" class="iot-icon-btn" id="iot-view-fs-btn">' + IOT.svg('expand', 14) + '</button>' +
             '<button type="button" class="iot-icon-btn" id="iot-view-close">' + IOT.svg('close', 15) + '</button>' +
           '</div>' +
@@ -485,23 +487,33 @@
 
         '<div style="padding:8px 12px;background:var(--iot-panel);border-bottom:1px solid var(--iot-border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
-            '<button type="button" class="iot-pill-btn iot-primary" id="iot-vm-live">原貌交互沙盒 (点小剧场)</button>' +
-            (hasSnap ? '<button type="button" class="iot-pill-btn" id="iot-vm-snap">静态切图预览</button>' : '') +
+            '<button type="button" class="iot-pill-btn iot-primary" id="iot-vm-live">原貌排版</button>' +
+            (hasSnap ? '<button type="button" class="iot-pill-btn" id="iot-vm-snap">静态定格图</button>' : '') +
             '<button type="button" class="iot-pill-btn" id="iot-vm-edit">' + IOT.svg('edit', 13) + '<span>编辑/导回聊天</span></button>' +
           '</div>' +
-          '<span style="font-size:11.5px;color:var(--iot-text-sub);">' + escapeHtml(item.charName || '藏笺') + (item.mesId !== '' ? ' · #' + escapeHtml(item.mesId) + '楼' : '') + '</span>' +
+          '<button type="button" class="iot-pill-btn" id="iot-toggle-if-touch" style="font-size:11px;padding:4px 9px;">滚屏优先 (点此操作内嵌卡)</button>' +
         '</div>' +
 
-        '<div class="iot-ws-body" id="iot-viewer-stage" style="padding:12px;"></div>' +
+        '<div class="iot-ws-body" id="iot-viewer-stage" style="padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>' +
       '</div>';
 
     sub.classList.add('iot-open');
+
+    var btnIfTouch = document.getElementById('iot-toggle-if-touch');
+    btnIfTouch.addEventListener('click', function () {
+      iframeClickEnabled = !iframeClickEnabled;
+      btnIfTouch.classList.toggle('iot-primary', iframeClickEnabled);
+      btnIfTouch.textContent = iframeClickEnabled ? '内嵌卡可点按 (再点切回顺畅滚屏)' : '滚屏优先 (点此操作内嵌卡)';
+      var mirrorEl = document.getElementById('iot-scale-inner');
+      if (mirrorEl) mirrorEl.classList.toggle('iot-scroll-pass', !iframeClickEnabled);
+    });
 
     function updateModeButtons() {
       ['live', 'snap', 'edit'].forEach(function (m) {
         var b = document.getElementById('iot-vm-' + m);
         if (b) b.classList.toggle('iot-primary', activeMode === m);
       });
+      btnIfTouch.style.display = activeMode === 'live' ? 'inline-flex' : 'none';
     }
 
     function renderStageContent() {
@@ -509,7 +521,6 @@
       if (!stg) return;
       updateModeButtons();
 
-      /* 模式 A：静态快照切图 */
       if (activeMode === 'snap' && item.snapshotImg) {
         stg.innerHTML =
           '<div style="text-align:center;">' +
@@ -518,15 +529,13 @@
         return;
       }
 
-      /* 模式 B：编辑原文源码 & 一键导回原楼层（不留滑动页）/ 发送文末 */
       if (activeMode === 'edit') {
         var editableSource = item.rawMes || item.text || '';
         stg.innerHTML =
           '<div style="display:flex;flex-direction:column;gap:10px;max-width:680px;margin:0 auto;">' +
             '<div class="iot-clip-card">' +
-              '<div style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">编辑藏笺原文 / 导回酒馆聊天（同楼重 roll 助手）</div>' +
-              '<div style="font-size:11.5px;color:var(--iot-text-sub);line-height:1.5;">修改下方文本后点「保存修改」可更新本条收藏；点「覆盖回原楼层」将直接替换当前聊天对应楼层并清空多余滑动页：</div>' +
-              '<textarea class="iot-textarea" id="iot-edit-raw-ta" style="min-height:280px;font-size:13.5px;"></textarea>' +
+              '<div style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">编辑藏笺原文 / 导回酒馆聊天（同楼重 roll 不留滑动页）</div>' +
+              '<textarea class="iot-textarea" id="iot-edit-raw-ta" style="min-height:290px;font-size:13.5px;"></textarea>' +
               '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">' +
                 '<button type="button" class="iot-pill-btn iot-primary" id="iot-btn-save-raw">保存文本修改</button>' +
                 (item.mesId !== '' && item.mesId !== undefined
@@ -540,7 +549,7 @@
         var ta = document.getElementById('iot-edit-raw-ta');
         ta.value = editableSource;
 
-        document.getElementById('iot-btn-save-raw').addEventListener('click', function () {
+        document.getElementById('iot-btn-save-raw').addEventListener('click', async function () {
           var newRaw = ta.value;
           var list = IOT.loadVault();
           var target = list.find(function (x) { return x.id === clipId; });
@@ -553,9 +562,11 @@
               target.htmlSnapshot = '';
             }
             item = target;
-            IOT.saveVault(list);
-            renderBody();
-            IOT.toast('收藏内容已更新！');
+            var ok = await IOT.saveVaultAsync(list);
+            if (ok) {
+              renderBody();
+              IOT.toast('收藏内容已更新落盘！');
+            }
           }
         });
 
@@ -586,14 +597,14 @@
         return;
       }
 
-      /* 模式 C：原宽锁定 + 整体等比缩放 + .iot-chat-mirror 美化作用域还原！ */
+      /* 原貌交互沙盒：使用原生 CSS zoom 等比适配宽度，不锁死外框高度，上下滚屏零卡顿！ */
       var lockedW = (item.origWidth && item.origWidth >= 220) ? item.origWidth : 0;
       stg.innerHTML =
-        '<div id="iot-scale-outer" style="width:100%;overflow-x:hidden;">' +
-          '<div class="iot-chat-mirror" id="iot-scale-inner" style="' + (lockedW ? ('width:' + lockedW + 'px;transform-origin:top left;') : 'width:100%;') + '">' +
-            '<div class="mes" is_user="' + (item.isUser ? 'true' : 'false') + '" style="margin:0;padding:10px;border-radius:14px;">' +
+        '<div id="iot-scale-outer" style="width:100%;">' +
+          '<div class="iot-chat-mirror' + (!iframeClickEnabled ? ' iot-scroll-pass' : '') + '" id="iot-scale-inner" style="' + (lockedW ? ('width:' + lockedW + 'px;margin:0 auto;') : 'width:100%;') + '">' +
+            '<div class="mes" is_user="' + (item.isUser ? 'true' : 'false') + '" style="margin:0;padding:8px;border-radius:14px;height:auto !important;max-height:none !important;overflow:visible !important;">' +
               '<div class="mes_block" style="width:100%;margin:0;">' +
-                '<div class="mes_text" id="iot-sandbox-mestext" style="position:relative;min-height:80px;margin:0;padding:0;"></div>' +
+                '<div class="mes_text" id="iot-sandbox-mestext" style="position:relative;min-height:80px;margin:0;padding:0;height:auto !important;max-height:none !important;overflow:visible !important;"></div>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -602,7 +613,7 @@
       var box = document.getElementById('iot-sandbox-mestext');
       if (item.htmlSnapshot) {
         box.innerHTML = item.htmlSnapshot;
-        activateSandboxScriptsAndDetails(box);
+        activateSandboxScripts(box);
       } else {
         box.style.whiteSpace = 'pre-wrap';
         box.textContent = item.text || item.rawMes || '';
@@ -625,16 +636,22 @@
         box.appendChild(tLayer);
       }
 
-      function fitScaleAndPaintOverlay() {
+      function applyZoomAndPaint() {
         var outer = document.getElementById('iot-scale-outer');
         var inner = document.getElementById('iot-scale-inner');
         if (!outer || !inner || !box) return;
+
+        if (lockedW) {
+          var availW = outer.clientWidth;
+          var ratio = availW > 60 ? Math.min(1.08, availW / lockedW) : 1;
+          inner.style.zoom = ratio.toFixed(4);
+        }
 
         if (c && IOT.brush) {
           var dpr = Math.min(window.devicePixelRatio || 1.5, 2);
           var bw = Math.max(20, box.clientWidth);
           var bh = Math.max(20, box.clientHeight);
-          if (bh * dpr > 3840) dpr = 3840 / bh;
+          if (bh * dpr > 4096) dpr = 4096 / bh;
           c.width = Math.round(bw * dpr);
           c.height = Math.round(bh * dpr);
           var ctx2 = c.getContext('2d');
@@ -647,18 +664,11 @@
             strip.onclick = function () { strip.classList.toggle('iot-revealed'); };
           });
         }
-
-        if (lockedW) {
-          var availW = outer.clientWidth;
-          var ratio = availW > 40 ? Math.min(1.15, availW / lockedW) : 1;
-          inner.style.transform = 'scale(' + ratio.toFixed(4) + ')';
-          outer.style.height = Math.ceil(inner.offsetHeight * ratio + 12) + 'px';
-        }
       }
 
-      setTimeout(fitScaleAndPaintOverlay, 60);
-      box.addEventListener('toggle', function () { setTimeout(fitScaleAndPaintOverlay, 60); }, true);
-      box.addEventListener('click', function () { setTimeout(fitScaleAndPaintOverlay, 90); });
+      setTimeout(applyZoomAndPaint, 60);
+      box.addEventListener('toggle', function () { setTimeout(applyZoomAndPaint, 60); }, true);
+      box.addEventListener('click', function () { setTimeout(applyZoomAndPaint, 90); });
     }
 
     renderStageContent();
@@ -670,7 +680,7 @@
     if (bSnap) bSnap.addEventListener('click', function () { activeMode = 'snap'; renderStageContent(); });
     if (bEdit) bEdit.addEventListener('click', function () { activeMode = 'edit'; renderStageContent(); });
 
-    document.getElementById('iot-save-title-btn').addEventListener('click', function () {
+    document.getElementById('iot-save-title-btn').addEventListener('click', async function () {
       var newTitle = document.getElementById('iot-view-title').value.trim();
       if (!newTitle) { IOT.toast('作品名不能为空'); return; }
       var list = IOT.loadVault();
@@ -678,27 +688,36 @@
       if (target) {
         target.title = newTitle;
         item = target;
-        IOT.saveVault(list);
-        renderBody();
-        IOT.toast('已命名为：《' + newTitle + '》');
+        var ok = await IOT.saveVaultAsync(list);
+        if (ok) {
+          renderBody();
+          IOT.toast('已命名为：《' + newTitle + '》');
+        }
       }
     });
 
     document.getElementById('iot-view-exp-btn').addEventListener('click', async function () {
       var ttl = document.getElementById('iot-view-title').value.trim() || displayTitle;
-      if (item.snapshotImg && activeMode === 'snap') {
-        showImageExportModal(item.snapshotImg, ttl);
-        return;
+      if (activeMode !== 'live') {
+        activeMode = 'live';
+        renderStageContent();
       }
       var liveMes = document.querySelector('#iot-viewer-stage .mes');
       if (liveMes && IOT.brush) {
-        IOT.toast('正在合成当前排版高清切图...');
+        /* 临时复位 zoom 为 1 以采集 100% 原始尺寸再乘以 2.4x 超清 PNG */
+        var inner = document.getElementById('iot-scale-inner');
+        var prevZoom = inner ? inner.style.zoom : '';
+        if (inner) inner.style.zoom = '1';
+        IOT.toast('正在合成 2.4x 超清无损 PNG...');
         var url = await IOT.brush.captureVisualFloorImage(liveMes, {
           strokes: item.strokes || [],
           masks: item.masks || [],
           texts: item.texts || []
-        }, 1.8);
+        }, 2.4, 'png');
+        if (inner) inner.style.zoom = prevZoom;
         if (url) showImageExportModal(url, ttl);
+      } else if (item.snapshotImg) {
+        showImageExportModal(item.snapshotImg, ttl);
       }
     });
 
@@ -712,17 +731,18 @@
 
   function showImageExportModal(dataUrl, title) {
     var sub = ensureSubModal();
+    var isPng = String(dataUrl || '').indexOf('image/png') >= 0;
     sub.innerHTML =
-      '<div class="iot-sub-box" style="max-width:560px;height:auto;max-height:90vh;">' +
+      '<div class="iot-sub-box" style="max-width:580px;height:auto;max-height:90vh;">' +
         '<div class="iot-ws-header">' +
-          '<span style="font-size:13px;font-weight:700;color:var(--iot-accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">长按下方图片即可存相册</span>' +
+          '<span style="font-size:13px;font-weight:700;color:var(--iot-accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">超清切图已生成（长按下方图片可存相册）</span>' +
           '<div class="iot-ws-actions">' +
-            '<button type="button" class="iot-pill-btn iot-primary" id="iot-dl-img-btn">' + IOT.svg('download', 14) + '<span>下载图片</span></button>' +
+            '<button type="button" class="iot-pill-btn iot-primary" id="iot-dl-img-btn">' + IOT.svg('download', 14) + '<span>下载' + (isPng ? 'PNG' : '图片') + '</span></button>' +
             '<button type="button" class="iot-icon-btn" id="iot-exp-close">' + IOT.svg('close', 15) + '</button>' +
           '</div>' +
         '</div>' +
         '<div class="iot-ws-body" style="text-align:center;padding:14px;">' +
-          '<img src="' + dataUrl + '" alt="手账切图" style="max-width:100%;border-radius:12px;border:1px solid var(--iot-border-strong);box-shadow:var(--iot-shadow);"/>' +
+          '<img src="' + dataUrl + '" alt="超清手账切图" style="max-width:100%;border-radius:12px;border:1px solid var(--iot-border-strong);box-shadow:var(--iot-shadow);"/>' +
         '</div>' +
       '</div>';
     sub.classList.add('iot-open');
@@ -730,9 +750,9 @@
     document.getElementById('iot-dl-img-btn').addEventListener('click', function () {
       var a = document.createElement('a');
       a.href = dataUrl;
-      a.download = String(title || 'InkOfTime').replace(/[\\/:*?"<>|]/g, '_') + '.jpg';
+      a.download = String(title || 'InkOfTime').replace(/[\\/:*?"<>|]/g, '_') + (isPng ? '.png' : '.jpg');
       a.click();
-      IOT.toast('已触发下载');
+      IOT.toast('已触发无损下载');
     });
     document.getElementById('iot-exp-close').addEventListener('click', closeSubModal);
   }
@@ -837,7 +857,7 @@
         '<div style="text-align:center;padding:40px 16px;color:var(--iot-text-sub);border:1px dashed var(--iot-border);border-radius:18px;">' +
           '<div style="margin-bottom:8px;color:var(--iot-accent);">' + IOT.svg('book', 28) + '</div>' +
           '<div style="font-size:14px;font-weight:600;color:var(--iot-text);margin-bottom:6px;">暂无匹配的藏笺作品</div>' +
-          '<div style="font-size:12px;line-height:1.6;">点上方「选楼收藏」可收录楼层（支持编辑与一键覆盖导回原楼层），或用碳笔飞白/水彩笔在楼层写字批注。</div>' +
+          '<div style="font-size:12px;line-height:1.6;">藏笺库已升级为 IndexedDB 大容量引擎，点上方「选楼收藏」再多图文楼层也能稳稳存入。</div>' +
         '</div>';
     } else {
       html += '<div class="iot-clip-grid">' + filtered.map(function (item) {
@@ -903,15 +923,15 @@
         '<div style="font-size:14px;font-weight:700;color:var(--iot-accent);margin-bottom:2px;">高颜值 RP 楼层书写 · 批注 · 同楼重 roll 归档</div>' +
         '<button type="button" class="iot-clip-card" data-ws-act="go-draw" style="flex-direction:row;align-items:center;cursor:pointer;text-align:left;border-color:var(--iot-border-strong);">' +
           '<div class="iot-dark-icon-slot">' + IOT.svg('pen', 20) + '</div>' +
-          '<div><div style="font-weight:700;font-size:14px;">进入当前楼层书写与批注</div><div style="font-size:12px;color:var(--iot-text-sub);">碳笔飞白/水彩毛笔 · T 自由文字签 · 防左滑重生成保护</div></div>' +
+          '<div><div style="font-weight:700;font-size:14px;">进入当前楼层书写与批注</div><div style="font-size:12px;color:var(--iot-text-sub);">新版增量笔尖印章 · 20款名家字库打字签 · 2.4x 超清 PNG 导图</div></div>' +
         '</button>' +
         '<button type="button" class="iot-clip-card" data-ws-act="quick-collect" style="flex-direction:row;align-items:center;cursor:pointer;text-align:left;">' +
           '<div class="iot-dark-icon-slot">' + IOT.svg('layers', 20) + '</div>' +
-          '<div><div style="font-weight:600;font-size:14px;">选楼收藏（支持编辑与导回原楼层）</div><div style="font-size:12px;color:var(--iot-text-sub);">自动查重不堆废卡，支持一键覆盖回原楼层且不留多余滑动页</div></div>' +
+          '<div><div style="font-weight:600;font-size:14px;">选楼收藏（IndexedDB 大容量库）</div><div style="font-size:12px;color:var(--iot-text-sub);">自动查重不堆废卡，支持编辑原文与一键覆盖回原楼层不留滑动页</div></div>' +
         '</button>' +
         '<button type="button" class="iot-clip-card" data-ws-act="go-tools" style="flex-direction:row;align-items:center;cursor:pointer;text-align:left;">' +
           '<div class="iot-dark-icon-slot">' + IOT.svg('type', 20) + '</div>' +
-          '<div><div style="font-weight:600;font-size:14px;">质感笔刷试写坊 & 云端字库舱</div><div style="font-size:12px;color:var(--iot-text-sub);">调校石膏/宣纸/枯笔肌理，或一键导入 .ttf/.woff2/.css 花体字库</div></div>' +
+          '<div><div style="font-weight:600;font-size:14px;">画世界波形笔刷工坊 & 20款名家字库舱</div><div style="font-size:12px;color:var(--iot-text-sub);">吸顶实时试写板、笔触波形卡片与 Zeoseven 字库一键扩展</div></div>' +
         '</button>' +
       '</div>';
   }
@@ -926,12 +946,11 @@
       ['fortune',    '幸运占卜', '测测今日运势']
     ];
     body.innerHTML =
-      '<div style="font-size:12px;color:var(--iot-text-sub);margin-bottom:12px;">128×128 精绘像素图标（随主题色卡同步换色）：</div>' +
       '<div class="iot-game-grid">' +
         games.map(function (g) {
           return '<div class="iot-game-card" data-game-card="' + g[0] + '">' +
-            '<div>' + IOT.pixelSvg(g[0], 76) + '</div>' +
-            '<div style="font-size:14.5px;font-weight:700;color:var(--iot-text);">' + g[1] + '</div>' +
+            '<div>' + IOT.pixelSvg(g[0], 92) + '</div>' +
+            '<div style="font-size:15px;font-weight:700;color:var(--iot-text);margin-top:2px;">' + g[1] + '</div>' +
             '<div style="font-size:11.5px;color:var(--iot-text-sub);">' + g[2] + '</div>' +
           '</div>';
         }).join('') +
@@ -940,10 +959,19 @@
 
   function renderSettingsTab(body) {
     var usedFloors = IOT.brush ? IOT.brush.getUsedFloors() : [];
-    var vaultCount = IOT.loadVault().length;
+    var diag = IOT.getStorageDiag ? IOT.getStorageDiag() : { engine: 'IndexedDB', count: 0, sizeMB: '0.00', lastWriteOk: true, lastWriteTime: '-' };
 
     body.innerHTML =
-      '<div style="display:flex;flex-direction:column;gap:14px;max-width:560px;margin:0 auto;">' +
+      '<div style="display:flex;flex-direction:column;gap:13px;max-width:560px;margin:0 auto;">' +
+        '<div class="iot-clip-card" style="border-color:var(--iot-border-strong);">' +
+          '<div style="font-weight:700;font-size:13px;color:var(--iot-accent);">存储引擎健康诊断看板</div>' +
+          '<div style="font-size:12px;color:var(--iot-text);line-height:1.65;">' +
+            '<div>当前引擎：<b>' + escapeHtml(diag.engine) + '</b>（不受 5MB 上限限制）</div>' +
+            '<div>馆藏总量：<b>' + diag.count + ' 件作品</b>（约占用 ' + diag.sizeMB + ' MB）</div>' +
+            '<div>最近写入：' + (diag.lastWriteOk ? '<span style="color:#85d1a0;">正常 (' + escapeHtml(diag.lastWriteTime) + ')</span>' : '<span style="color:#e07a7a;">异常：' + escapeHtml(diag.lastError) + '</span>') + '</div>' +
+          '</div>' +
+        '</div>' +
+
         '<div class="iot-clip-card">' +
           '<div style="font-weight:600;font-size:13px;color:var(--iot-accent);">当前聊天原楼层驻留画布 (' + usedFloors.length + ' / ' + IOT.MAX_FLOORS + ' 层)</div>' +
           '<div style="font-size:12px;color:var(--iot-text-sub);line-height:1.5;">已收入「藏笺夹」的作品永久独立保存，释放下方原楼层画布不会影响藏笺夹里的作品：</div>' +
@@ -972,7 +1000,7 @@
         '</div>' +
 
         '<div class="iot-clip-card">' +
-          '<div style="font-weight:600;font-size:13px;color:var(--iot-accent);">全馆备份与外部收藏 JSON 搬家（共 ' + vaultCount + ' 件）</div>' +
+          '<div style="font-weight:600;font-size:13px;color:var(--iot-accent);">全馆备份与外部收藏 JSON 搬家（共 ' + diag.count + ' 件）</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
             '<button type="button" class="iot-pill-btn" data-ws-act="export-json">' + IOT.svg('download', 14) + '<span>导出全馆 JSON 备份</span></button>' +
             '<button type="button" class="iot-pill-btn" data-ws-act="import-json">' + IOT.svg('upload', 14) + '<span>导入备份 / 旧收藏搬家</span></button>' +
@@ -1002,7 +1030,7 @@
       var file = ev.target.files && ev.target.files[0];
       if (!file) return;
       var reader = new FileReader();
-      reader.onload = function () {
+      reader.onload = async function () {
         try {
           var parsed = JSON.parse(String(reader.result || ''));
           var list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : (Array.isArray(parsed.bookmarks) ? parsed.bookmarks : []));
@@ -1039,9 +1067,11 @@
             });
             added++;
           });
-          IOT.saveVault(current);
-          renderSettingsTab(body);
-          IOT.toast('成功导入 ' + added + ' 件藏笺！');
+          var ok = await IOT.saveVaultAsync(current);
+          if (ok) {
+            renderSettingsTab(body);
+            IOT.toast('成功导入 ' + added + ' 件藏笺！');
+          }
         } catch (err) {
           IOT.toast('JSON 文件解析失败');
         }
@@ -1074,7 +1104,7 @@
     a.click();
   }
 
-  function handleBodyClick(e) {
+  async function handleBodyClick(e) {
     if (currentTab === 'tools') return;
 
     var folderEl = e.target.closest('[data-open-char]');
@@ -1110,7 +1140,7 @@
       var id = delBtn.getAttribute('data-del-clip');
       var next = IOT.loadVault().filter(function (c) { return c.id !== id; });
       delete selectedIds[id];
-      IOT.saveVault(next);
+      await IOT.saveVaultAsync(next);
       renderBody();
       IOT.toast('已移除该件作品');
       return;
@@ -1156,7 +1186,7 @@
       renderBody();
     } else if (act === 'batch-del') {
       var remain = IOT.loadVault().filter(function (it) { return !selectedIds[it.id]; });
-      IOT.saveVault(remain);
+      await IOT.saveVaultAsync(remain);
       selectedIds = {};
       renderBody();
       IOT.toast('已批量删除所选作品');
