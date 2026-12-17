@@ -5,13 +5,35 @@
   if (!IOT) return;
 
   var PAPERS = [
-    { id: 'plain',   name: '素笺净白', cls: '' },
-    { id: 'grid',    name: '手账方格', cls: 'iot-paper-grid' },
-    { id: 'dot',     name: '灵感点阵', cls: 'iot-paper-dot' },
-    { id: 'lined',   name: '古典信笺', cls: 'iot-paper-lined' },
-    { id: 'cornell', name: '康奈尔笔记', cls: 'iot-paper-cornell' },
-    { id: 'starry',  name: '暗樱星框', cls: 'iot-paper-starry' }
+    { id: 'grid',   name: '手账方格', cls: 'iot-paper-grid' },
+    { id: 'dot',    name: '灵感点阵', cls: 'iot-paper-dot' },
+    { id: 'lined',  name: '古典横线', cls: 'iot-paper-lined' },
+    { id: 'plain',  name: '素笺净白', cls: '' }
   ];
+
+  /* 3 套小红书风杂志感预设排版模板（一键生成结构化自由文本框） */
+  var TEMPLATES = {
+    academic: [
+      { type: 'text', x: 0.06, y: 0.04, fontSize: 20, bold: true, color: '#c89693', text: 'READING NOTES · 阅读札记' },
+      { type: 'text', x: 0.06, y: 0.10, fontSize: 12, bold: false, color: '#a3938f', text: 'DATE: 2026 / ___ / ___    SOURCE: 《______________》' },
+      { type: 'text', x: 0.06, y: 0.17, fontSize: 14, bold: true, color: '#e6dad6', bg: 'rgba(200,150,147,0.16)', text: '「 核心摘录 / 触动原句 」\n在这里输入最戳你的那句话...' },
+      { type: 'text', x: 0.06, y: 0.36, fontSize: 14, bold: false, color: '#e6dad6', text: '• 脉络拆解与批注：\n1. \n2. \n3. ' },
+      { type: 'text', x: 0.06, y: 0.72, fontSize: 13, bold: false, color: '#c89693', bg: 'rgba(0,0,0,0.18)', text: '✦ 灵光一闪 / 延伸思考：\n' }
+    ],
+    planner: [
+      { type: 'text', x: 0.06, y: 0.04, fontSize: 22, bold: true, color: '#c89693', text: 'Daily Planner · 今日手账' },
+      { type: 'text', x: 0.65, y: 0.05, fontSize: 12, bold: false, color: '#a3938f', text: 'MOOD: ☆ ☆ ☆ ☆ ☆' },
+      { type: 'text', x: 0.06, y: 0.15, fontSize: 14, bold: true, color: '#e6dad6', bg: 'rgba(200,150,147,0.15)', text: 'TOP 3 今日必做\n□ 1. \n□ 2. \n□ 3. ' },
+      { type: 'text', x: 0.52, y: 0.15, fontSize: 13, bold: false, color: '#e6dad6', text: 'TIME SCHEDULE\n09:00  __________\n14:00  __________\n20:00  __________' },
+      { type: 'text', x: 0.06, y: 0.50, fontSize: 14, bold: false, color: '#e6dad6', text: '今日随记 & 小确幸：\n写下今天发生的趣事，或用上方画笔在旁边涂鸦贴贴纸~' }
+    ],
+    cornell: [
+      { type: 'text', x: 0.05, y: 0.04, fontSize: 19, bold: true, color: '#c89693', text: 'CORNELL NOTE · 康奈尔学习页' },
+      { type: 'text', x: 0.05, y: 0.14, fontSize: 13, bold: true, color: '#c89693', bg: 'rgba(200,150,147,0.14)', text: '【线索/考点栏】\n• 关键词A\n• 关键词B\n（可用遮罩胶带盖住自测）' },
+      { type: 'text', x: 0.38, y: 0.14, fontSize: 14, bold: false, color: '#e6dad6', text: '【主笔记区】\n在此整理详细推导、概念解释或剧情时间线...\n\n1. \n2. ' },
+      { type: 'text', x: 0.05, y: 0.74, fontSize: 13, bold: false, color: '#e6dad6', bg: 'rgba(0,0,0,0.2)', text: '【底部总结 Summary】一句话概括本页核心收获：' }
+    ]
+  };
 
   function escapeHtml(str) {
     return String(str || '')
@@ -41,40 +63,204 @@
   }
 
   /* =========================================================
-     1. 全屏定格作品阅览室（1:1 还原原楼层排版、尾部小剧场、真迹涂鸦与胶带 + 自由取名）
+     真正的「酒馆楼层实景截图引擎」（SVG foreignObject + 计算样式内联克隆）
+     保留酒馆当前卡片美化、气泡字体、荧光笔、柳叶笔迹与遮罩，绝不裸露未渲染标签！
+     支持切换「含头像与楼层顶栏」或「仅正文手账区」
      ========================================================= */
-  function openViewer(clipId) {
+  function inlineComputedStyles(srcNode, cloneNode) {
+    if (!srcNode || !cloneNode || srcNode.nodeType !== 1) return;
+    var cs = window.getComputedStyle(srcNode);
+    var props = [
+      'display', 'position', 'box-sizing', 'width', 'min-height', 'margin', 'padding',
+      'color', 'background-color', 'background-image', 'background-size', 'background-position',
+      'border', 'border-top', 'border-right', 'border-bottom', 'border-left', 'border-radius',
+      'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing',
+      'text-align', 'text-decoration', 'white-space', 'word-break', 'overflow-wrap',
+      'flex-direction', 'align-items', 'justify-content', 'gap', 'opacity', 'box-shadow'
+    ];
+    var cssText = '';
+    for (var i = 0; i < props.length; i++) {
+      var p = props[i];
+      var val = cs.getPropertyValue(p);
+      if (val) cssText += p + ':' + val + ';';
+    }
+    cloneNode.style.cssText += ';' + cssText;
+
+    /* 将原 Canvas 像素转为高清静态 <img>，保证 foreignObject 内 100% 显示笔迹 */
+    if (srcNode.tagName === 'CANVAS') {
+      try {
+        var img = document.createElement('img');
+        img.src = srcNode.toDataURL('image/png');
+        img.style.cssText = cloneNode.style.cssText + ';width:' + srcNode.clientWidth + 'px;height:' + srcNode.clientHeight + 'px;';
+        if (cloneNode.parentNode) cloneNode.parentNode.replaceChild(img, cloneNode);
+        return;
+      } catch (e) {}
+    }
+
+    var srcChildren = srcNode.children;
+    var clnChildren = cloneNode.children;
+    var limit = Math.min(srcChildren.length, clnChildren.length, 320);
+    for (var c = 0; c < limit; c++) {
+      inlineComputedStyles(srcChildren[c], clnChildren[c]);
+    }
+  }
+
+  async function imgToDataUrlSafe(imgEl) {
+    if (!imgEl || !imgEl.src || imgEl.src.indexOf('data:') === 0) return;
+    try {
+      var res = await fetch(imgEl.src);
+      var blob = await res.blob();
+      var dUrl = await new Promise(function (resolve) {
+        var r = new FileReader();
+        r.onload = function () { resolve(String(r.result)); };
+        r.onerror = function () { resolve(''); };
+        r.readAsDataURL(blob);
+      });
+      if (dUrl) imgEl.src = dUrl;
+    } catch (e) {
+      imgEl.removeAttribute('src');
+    }
+  }
+
+  async function captureDomElementToPng(targetEl, bgColor) {
+    var rect = targetEl.getBoundingClientRect();
+    var w = Math.max(260, Math.round(rect.width));
+    var h = Math.min(5600, Math.max(100, Math.round(rect.height)));
+
+    var cloned = targetEl.cloneNode(true);
+    inlineComputedStyles(targetEl, cloned);
+    cloned.style.margin = '0';
+    cloned.style.width = w + 'px';
+    cloned.style.maxHeight = 'none';
+
+    /* 移除酒馆楼层右上角编辑小齿轮按钮，保持截图干净 */
+    Array.prototype.forEach.call(cloned.querySelectorAll('.mes_buttons, .extraMesButtons, script'), function (el) {
+      el.remove();
+    });
+
+    var imgs = cloned.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      await imgToDataUrlSafe(imgs[i]);
+    }
+
+    cloned.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    var xhtml = new XMLSerializer().serializeToString(cloned);
+
+    var svgStr =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
+        '<foreignObject width="100%" height="100%">' + xhtml + '</foreignObject>' +
+      '</svg>';
+
+    var svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+
+    return new Promise(function (resolve, reject) {
+      var image = new Image();
+      image.onload = function () {
+        try {
+          var scale = Math.min(2, Math.max(1.2, 4200 / Math.max(w, h)));
+          var out = document.createElement('canvas');
+          out.width = Math.round(w * scale);
+          out.height = Math.round(h * scale);
+          var ctx = out.getContext('2d');
+          ctx.fillStyle = bgColor || '#1c1817';
+          ctx.fillRect(0, 0, out.width, out.height);
+          ctx.scale(scale, scale);
+          ctx.drawImage(image, 0, 0);
+          resolve(out.toDataURL('image/png'));
+        } catch (err) {
+          reject(err);
+        }
+      };
+      image.onerror = reject;
+      image.src = svgUrl;
+    });
+  }
+
+  /* 导出酒馆真实楼层截图（带现场「含头像顶栏 / 仅正文区」实时切换键！） */
+  async function exportLiveDomFloor(mes, overrideFullMes) {
+    if (!mes) return;
+    var useFull = typeof overrideFullMes === 'boolean' ? overrideFullMes : !!IOT.settings.captureFullMes;
+    var target = useFull ? mes : (mes.querySelector('.mes_text') || mes);
+    var chatBg = window.getComputedStyle(mes).backgroundColor;
+    if (!chatBg || chatBg === 'rgba(0, 0, 0, 0)' || chatBg === 'transparent') {
+      chatBg = '#1c1817';
+    }
+
+    IOT.toast('正在生成楼层实景手账图...');
+    try {
+      var dataUrl = await captureDomElementToPng(target, chatBg);
+      var mid = mes.getAttribute('mesid') || '0';
+      showImageExportModal(dataUrl, IOT.getCharName() + '_#' + mid + '楼手账', function (nextFull) {
+        IOT.settings.captureFullMes = nextFull;
+        IOT.saveSettings();
+        exportLiveDomFloor(mes, nextFull);
+      }, useFull);
+    } catch (e) {
+      console.warn('[InkOfTime] live capture fallback:', e);
+      var mid2 = mes.getAttribute('mesid') || '0';
+      var textEl = mes.querySelector('.mes_text');
+      var fData = IOT.brush ? IOT.brush.getFloorData(mid2) : { strokes: [], masks: [] };
+      exportFallbackCanvas({
+        title: IOT.getCharName() + ' · #' + mid2 + '楼手账',
+        text: textEl ? textEl.innerText : '',
+        strokes: fData.strokes,
+        masks: fData.masks
+      });
+    }
+  }
+
+  /* =========================================================
+     1. 1:1 锁宽等比定格作品阅览室
+     关键修复：① 顶栏按钮不打架不重叠；② 锁死收藏瞬间的原楼层宽度 origWidth 并等比缩放，
+     彻底解决圆圈变椭圆、荧光笔与文字跑偏错位！③ 从 IndexedDB 读取完整 HTML，小剧场可点开！
+     ========================================================= */
+  async function openViewer(clipId) {
     var vault = IOT.loadVault();
     var item = vault.find(function (c) { return c.id === clipId; });
     if (!item) return;
 
+    if (item.type === 'free-note' && Array.isArray(item.items)) {
+      openStudio(item.id);
+      return;
+    }
+
+    var fullHtml = (await IOT.db.get('html_' + item.id)) || item.htmlSnapshot || '';
     var sub = ensureSubModal();
-    var paperObj = PAPERS.find(function (p) { return p.id === item.paper; }) || PAPERS[0];
     var displayTitle = item.title || ((item.charName || '手札') + (item.mesId ? ' · #' + item.mesId + '楼' : ''));
 
     sub.innerHTML =
       '<div class="iot-sub-box" id="iot-viewer-box">' +
         '<div class="iot-ws-header">' +
-          '<div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">' +
-            '<input type="text" class="iot-input" id="iot-view-title" style="font-weight:700;flex:1;min-width:100px;padding:6px 10px;" value="' + escapeHtml(displayTitle) + '" placeholder="给这件定格作品取个名字..."/>' +
-            '<button type="button" class="iot-pill-btn iot-primary" id="iot-save-title-btn">保存作品名</button>' +
-          '</div>' +
+          '<input type="text" class="iot-input" id="iot-view-title" style="font-weight:700;flex:1;min-width:80px;padding:6px 10px;" value="' + escapeHtml(displayTitle) + '" placeholder="输入作品名称..."/>' +
           '<div class="iot-ws-actions">' +
-            '<button type="button" class="iot-pill-btn" id="iot-view-exp-btn" title="生成高清长图">' + IOT.svg('image', 14) + '<span>导长图</span></button>' +
-            '<button type="button" class="iot-pill-btn" id="iot-view-fs-btn" title="全屏阅览">' + IOT.svg('expand', 14) + '</button>' +
-            '<button type="button" class="iot-pill-btn" id="iot-view-close">' + IOT.svg('close', 15) + '</button>' +
+            '<button type="button" class="iot-pill-btn iot-primary" id="iot-save-title-btn">改名</button>' +
+            '<button type="button" class="iot-pill-btn" id="iot-view-exp-btn">' + IOT.svg('image', 13) + '<span>存图</span></button>' +
+            '<button type="button" class="iot-icon-circle" id="iot-view-fs-btn" title="全屏">' + IOT.svg('expand', 14) + '</button>' +
+            '<button type="button" class="iot-icon-circle" id="iot-view-close" title="关闭">' + IOT.svg('close', 15) + '</button>' +
           '</div>' +
         '</div>' +
 
-        '<div class="iot-ws-body" style="padding:16px;">' +
-          '<div style="font-size:12px;color:var(--iot-text-sub);margin-bottom:10px;display:flex;justify-content:space-between;">' +
-            '<span>角色：' + escapeHtml(item.charName || '自由手札') + (item.mesId ? ' · 原 #' + escapeHtml(item.mesId) + ' 楼定格' : '') + '</span>' +
-            '<span>（如有和纸遮罩胶带，轻点可透出底字自测）</span>' +
+        '<div class="iot-ws-body" id="iot-viewer-scroll" style="padding:14px;overflow-x:hidden;">' +
+          '<div style="font-size:11.5px;color:var(--iot-text-sub);margin-bottom:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">' +
+            '<span>角色：' + escapeHtml(item.charName || '手札') + (item.mesId ? ' · #' + escapeHtml(item.mesId) + '楼实景定格' : '') + '</span>' +
+            '<span>可点开底部折叠小剧场 · 点击遮罩可透字自测</span>' +
           '</div>' +
-          '<div id="iot-frozen-stage" class="iot-paper-stage ' + paperObj.cls + '">' +
-            '<div id="iot-frozen-content" style="position:relative;z-index:2;white-space:pre-wrap;word-break:break-word;"></div>' +
-            '<canvas id="iot-frozen-canvas" class="iot-canvas" style="z-index:5;"></canvas>' +
-            '<div id="iot-frozen-masks" class="iot-mask-layer" style="z-index:6;"></div>' +
+
+          '<div id="iot-scale-outer" style="width:100%;overflow:hidden;">' +
+            '<div id="iot-frozen-frame" style="position:relative;transform-origin:top left;background:var(--iot-card);border:1px solid var(--iot-border-strong);border-radius:14px;padding:16px;">' +
+              (item.speaker ? (
+                '<div id="iot-frozen-head" style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--iot-border);">' +
+                  (item.avatar ? '<img src="' + escapeHtml(item.avatar) + '" style="width:36px;height:36px;border-radius:50%;object-fit:cover;"/>' : '') +
+                  '<div><div style="font-weight:700;font-size:14px;color:var(--iot-accent);">' + escapeHtml(item.speaker) + '</div>' +
+                  '<div style="font-size:11px;color:var(--iot-text-sub);">#' + escapeHtml(item.mesId || '0') + ' 楼定格归档</div></div>' +
+                '</div>'
+              ) : '') +
+              '<div id="iot-frozen-body" style="position:relative;">' +
+                '<div id="iot-frozen-content" class="mes_text" style="position:relative;z-index:2;line-height:1.75;word-break:break-word;"></div>' +
+                '<canvas id="iot-frozen-canvas" class="iot-canvas" style="z-index:5;"></canvas>' +
+                '<div id="iot-frozen-masks" class="iot-mask-layer" style="z-index:6;"></div>' +
+              '</div>' +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -82,34 +268,41 @@
     sub.classList.add('iot-open');
 
     var contentEl = document.getElementById('iot-frozen-content');
-    if (item.htmlSnapshot && item.type !== 'free-note') {
-      contentEl.style.whiteSpace = 'normal';
-      contentEl.innerHTML = item.htmlSnapshot;
+    if (fullHtml) {
+      contentEl.innerHTML = fullHtml;
     } else {
+      contentEl.style.whiteSpace = 'pre-wrap';
       contentEl.textContent = item.text || '';
     }
 
-    function paintFrozenOverlay() {
-      var stage = document.getElementById('iot-frozen-stage');
+    function layoutAndPaintFrozen() {
+      var outer = document.getElementById('iot-scale-outer');
+      var frame = document.getElementById('iot-frozen-frame');
+      var fBody = document.getElementById('iot-frozen-body');
       var c = document.getElementById('iot-frozen-canvas');
       var mLayer = document.getElementById('iot-frozen-masks');
-      if (!stage || !c || !mLayer) return;
+      if (!outer || !frame || !fBody || !c || !mLayer) return;
 
-      /* 若为纯手绘无字作品，按原定格宽高比撑开画框 */
-      if (!item.text && !item.htmlSnapshot && item.aspectRatio) {
-        stage.style.minHeight = Math.round(stage.clientWidth * item.aspectRatio) + 'px';
-      }
+      /* 锁死原楼层宽度排版，再等比缩放到当前弹窗宽度，确保每一笔涂鸦严丝合缝对准原字！ */
+      var baseW = (item.origWidth && item.origWidth > 180) ? (item.origWidth + 34) : outer.clientWidth;
+      var availW = outer.clientWidth;
+      var scale = availW / Math.max(1, baseW);
 
+      frame.style.width = baseW + 'px';
+      frame.style.transform = 'scale(' + scale.toFixed(4) + ')';
+
+      var bodyW = Math.max(20, contentEl.clientWidth);
+      var bodyH = Math.max(20, contentEl.clientHeight);
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
-      var sw = Math.max(20, stage.clientWidth);
-      var sh = Math.max(20, stage.clientHeight);
-      if (sh * dpr > 3840) dpr = 3840 / sh;
+      if (bodyH * dpr > 3840) dpr = 3840 / bodyH;
 
-      c.width = Math.round(sw * dpr);
-      c.height = Math.round(sh * dpr);
+      c.width = Math.round(bodyW * dpr);
+      c.height = Math.round(bodyH * dpr);
+      c.style.width = bodyW + 'px';
+      c.style.height = bodyH + 'px';
+
       var ctx = c.getContext('2d');
       ctx.clearRect(0, 0, c.width, c.height);
-
       if (IOT.brush && Array.isArray(item.strokes)) {
         item.strokes.forEach(function (st) {
           IOT.brush.renderStrokeOnCtx(ctx, c.width, c.height, st);
@@ -120,68 +313,99 @@
       if (Array.isArray(item.masks)) {
         item.masks.forEach(function (m) {
           var strip = document.createElement('div');
-          strip.className = 'iot-mask-strip' + (m.revealed ? ' iot-revealed' : '');
+          strip.className = (IOT.brush ? IOT.brush.maskClassFor(m.style) : 'iot-mask-strip') + (m.revealed ? ' iot-revealed' : '');
           strip.style.left = (m.x * 100).toFixed(2) + '%';
           strip.style.top = (m.y * 100).toFixed(2) + '%';
           strip.style.width = (m.w * 100).toFixed(2) + '%';
           strip.style.height = (m.h * 100).toFixed(2) + '%';
+          if (m.color && m.style === 'solid') strip.style.backgroundColor = m.color;
           strip.addEventListener('click', function () {
             strip.classList.toggle('iot-revealed');
           });
           mLayer.appendChild(strip);
         });
       }
+
+      outer.style.height = Math.ceil(frame.offsetHeight * scale + 8) + 'px';
     }
 
-    setTimeout(paintFrozenOverlay, 50);
-    /* 当展开定格页里的 <details> 小剧场时自动刷新画布高度 */
+    setTimeout(layoutAndPaintFrozen, 60);
     contentEl.addEventListener('toggle', function () {
-      setTimeout(paintFrozenOverlay, 40);
+      setTimeout(layoutAndPaintFrozen, 40);
     }, true);
 
     document.getElementById('iot-save-title-btn').addEventListener('click', function () {
       var newTitle = document.getElementById('iot-view-title').value.trim();
-      if (!newTitle) { IOT.toast('作品名不能为空'); return; }
+      if (!newTitle) { IOT.toast('名称不能为空'); return; }
       var list = IOT.loadVault();
       var target = list.find(function (x) { return x.id === clipId; });
       if (target) {
         target.title = newTitle;
         IOT.saveVault(list);
         if (IOT.vault) IOT.vault.refresh();
-        IOT.toast('作品已命名为：《' + newTitle + '》');
+        IOT.toast('已保存名称：《' + newTitle + '》');
       }
     });
 
-    document.getElementById('iot-view-exp-btn').addEventListener('click', function () {
-      var curTitle = document.getElementById('iot-view-title').value.trim() || displayTitle;
-      exportCardImage(Object.assign({}, item, { title: curTitle }));
+    document.getElementById('iot-view-exp-btn').addEventListener('click', async function () {
+      var frame = document.getElementById('iot-frozen-frame');
+      var head = document.getElementById('iot-frozen-head');
+      var oldTr = frame.style.transform;
+      frame.style.transform = 'none';
+      if (head) head.style.display = IOT.settings.captureFullMes ? 'flex' : 'none';
+      try {
+        var png = await captureDomElementToPng(frame, getComputedStyle(frame).backgroundColor || '#2e2725');
+        frame.style.transform = oldTr;
+        if (head) head.style.display = 'flex';
+        showImageExportModal(png, document.getElementById('iot-view-title').value || '时光定格');
+      } catch (err) {
+        frame.style.transform = oldTr;
+        if (head) head.style.display = 'flex';
+        exportFallbackCanvas(item);
+      }
     });
 
     document.getElementById('iot-view-fs-btn').addEventListener('click', function () {
       document.getElementById('iot-viewer-box').classList.toggle('iot-fs');
-      setTimeout(paintFrozenOverlay, 60);
+      setTimeout(layoutAndPaintFrozen, 80);
     });
 
     document.getElementById('iot-view-close').addEventListener('click', closeSubModal);
   }
 
   /* =========================================================
-     2. 独立空白手账 & 笔记纸工坊（6 款底纹 + 打字/手绘双模式合一）
+     2. 自由排版手账 & 学习笔记画布台
+     支持：任意添加/拖拽文本框、字号颜色底色切换、3套杂志感笔记模板、
+     导入手机相册免抠贴纸 & 自定义背景大图、叠加柳叶笔/荧光笔/四式遮罩
      ========================================================= */
-  function openStudio(editClipId) {
+  async function openStudio(editClipId) {
     var vault = IOT.loadVault();
     var existing = editClipId ? vault.find(function (c) { return c.id === editClipId; }) : null;
+    var savedBg = existing ? (await IOT.db.get('bg_' + existing.id) || '') : '';
+
+    var initItems = [];
+    if (existing && Array.isArray(existing.items) && existing.items.length) {
+      initItems = JSON.parse(JSON.stringify(existing.items));
+    } else if (existing && existing.text) {
+      initItems = [{ id: 'it_1', type: 'text', x: 0.06, y: 0.06, fontSize: 15, bold: false, color: '#e6dad6', text: existing.text }];
+    } else {
+      initItems = JSON.parse(JSON.stringify(TEMPLATES.academic)).map(function (t, i) {
+        return Object.assign({ id: 'it_init_' + i }, t);
+      });
+    }
 
     var state = {
       id: existing ? existing.id : ('note_' + Date.now()),
-      title: existing ? (existing.title || '无题手札') : '',
+      title: existing ? (existing.title || '') : '',
       paper: existing ? (existing.paper || 'grid') : 'grid',
-      text: existing ? (existing.text || '') : '',
+      bgData: savedBg,
+      items: initItems,
+      activeItemId: null,
       strokes: existing && Array.isArray(existing.strokes) ? JSON.parse(JSON.stringify(existing.strokes)) : [],
       masks: existing && Array.isArray(existing.masks) ? JSON.parse(JSON.stringify(existing.masks)) : [],
-      mode: 'write', // write | pen | highlighter | tape | eraser
+      mode: 'layout', // layout(排版拖文本框/贴纸) | pen | highlighter | tape | eraser
       color: (IOT.brush && IOT.brush.getPenColor()) || '#c89693',
-      size: 3.5,
+      fontSize: 15,
       undo: []
     };
 
@@ -190,40 +414,58 @@
 
     sub.innerHTML =
       '<div class="iot-sub-box" id="iot-studio-box">' +
-        '<div class="iot-ws-header" style="flex-wrap:wrap;gap:8px;">' +
-          '<input type="text" class="iot-input" id="iot-st-title" style="font-weight:700;flex:1;min-width:140px;padding:6px 10px;" placeholder="输入这页手账或学习笔记的标题..." value="' + escapeHtml(state.title) + '"/>' +
+        '<div class="iot-ws-header">' +
+          '<input type="text" class="iot-input" id="iot-st-title" style="font-weight:700;flex:1;min-width:90px;padding:6px 10px;" placeholder="给这页手账或笔记取个标题..." value="' + escapeHtml(state.title) + '"/>' +
           '<div class="iot-ws-actions">' +
             '<button type="button" class="iot-pill-btn iot-primary" id="iot-st-save">保存入馆</button>' +
             '<button type="button" class="iot-pill-btn" id="iot-st-exp">导图</button>' +
-            '<button type="button" class="iot-pill-btn" id="iot-st-fs">' + IOT.svg('expand', 14) + '</button>' +
-            '<button type="button" class="iot-pill-btn" id="iot-st-close">' + IOT.svg('close', 15) + '</button>' +
+            '<button type="button" class="iot-icon-circle" id="iot-st-fs">' + IOT.svg('expand', 14) + '</button>' +
+            '<button type="button" class="iot-icon-circle" id="iot-st-close">' + IOT.svg('close', 15) + '</button>' +
           '</div>' +
         '</div>' +
 
-        '<div style="padding:8px 14px;background:var(--iot-panel);border-bottom:1px solid var(--iot-border);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">' +
-          '<button type="button" class="iot-pill-btn iot-primary" data-st-tool="write">' + IOT.svg('edit', 13) + '<span>打字排版</span></button>' +
-          '<button type="button" class="iot-pill-btn" data-st-tool="pen">' + IOT.svg('pen', 13) + '<span>手写笔</span></button>' +
+        /* 工具坞第一排：排版与绘画模式切换 + 颜色高亮光圈 */
+        '<div style="padding:7px 12px;background:var(--iot-panel);border-bottom:1px solid var(--iot-border);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">' +
+          '<button type="button" class="iot-pill-btn iot-primary" data-st-tool="layout">' + IOT.svg('cursor', 13) + '<span>排版/改字</span></button>' +
+          '<button type="button" class="iot-pill-btn" data-st-tool="pen">' + IOT.svg('pen', 13) + '<span>柳叶笔</span></button>' +
           '<button type="button" class="iot-pill-btn" data-st-tool="highlighter">' + IOT.svg('highlighter', 13) + '<span>荧光笔</span></button>' +
-          '<button type="button" class="iot-pill-btn" data-st-tool="tape">' + IOT.svg('tape', 13) + '<span>遮罩胶带</span></button>' +
+          '<button type="button" class="iot-pill-btn" data-st-tool="tape">' + IOT.svg('tape', 13) + '<span>实心遮罩</span></button>' +
           '<button type="button" class="iot-pill-btn" data-st-tool="eraser">' + IOT.svg('eraser', 13) + '<span>橡皮</span></button>' +
-          '<button type="button" class="iot-pill-btn" id="iot-st-undo">' + IOT.svg('undo', 13) + '</button>' +
-          '<div style="display:flex;align-items:center;gap:4px;margin-left:4px;" id="iot-st-colors">' +
+          '<button type="button" class="iot-pill-btn" id="iot-st-undo" title="撤回笔画">' + IOT.svg('undo', 13) + '</button>' +
+          '<div style="display:flex;align-items:center;gap:6px;margin-left:4px;" id="iot-st-colors">' +
             swatchColors.map(function (c) {
-              return '<button type="button" data-st-col="' + c + '" style="width:18px;height:18px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.6);background:' + c + ';cursor:pointer;padding:0;"></button>';
+              var on = c.toLowerCase() === state.color.toLowerCase() ? ' iot-col-active' : '';
+              return '<button type="button" class="iot-col-swatch' + on + '" data-st-col="' + c + '" style="background:' + c + ';"></button>';
             }).join('') +
           '</div>' +
-          '<select id="iot-st-paper" class="iot-input" style="padding:4px 8px;font-size:12px;margin-left:auto;">' +
+        '</div>' +
+
+        /* 工具坞第二排：加自由文本框、加贴纸、导背景图、一键套杂志版式、换底纸 */
+        '<div style="padding:6px 12px;background:var(--iot-panel);border-bottom:1px solid var(--iot-border);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">' +
+          '<button type="button" class="iot-pill-btn" id="iot-add-textbox">' + IOT.svg('type', 13) + '<span>+文本框</span></button>' +
+          '<button type="button" class="iot-pill-btn" id="iot-add-sticker">' + IOT.svg('sticker', 13) + '<span>+导入贴纸</span></button>' +
+          '<button type="button" class="iot-pill-btn" id="iot-add-bg">' + IOT.svg('image', 13) + '<span>背景图</span></button>' +
+          '<select id="iot-st-tpl" class="iot-input" style="padding:4px 7px;font-size:11.5px;">' +
+            '<option value="">套用版式模板...</option>' +
+            '<option value="academic">版式：复古学术读书札记</option>' +
+            '<option value="planner">版式：极简 Daily Planner</option>' +
+            '<option value="cornell">版式：康奈尔考点笔记</option>' +
+            '<option value="blank">清空为纯白自由画布</option>' +
+          '</select>' +
+          '<select id="iot-st-paper" class="iot-input" style="padding:4px 7px;font-size:11.5px;">' +
             PAPERS.map(function (p) {
-              return '<option value="' + p.id + '"' + (p.id === state.paper ? ' selected' : '') + '>纸张：' + p.name + '</option>';
+              return '<option value="' + p.id + '"' + (p.id === state.paper ? ' selected' : '') + '>底纹：' + p.name + '</option>';
             }).join('') +
           '</select>' +
+          '<input type="file" id="iot-file-sticker" accept="image/*" style="display:none;"/>' +
+          '<input type="file" id="iot-file-bg" accept="image/*" style="display:none;"/>' +
         '</div>' +
 
-        '<div class="iot-ws-body" style="padding:14px;">' +
-          '<div id="iot-st-stage" class="iot-paper-stage ' + (PAPERS.find(function (p) { return p.id === state.paper; }) || PAPERS[1]).cls + '">' +
-            '<div id="iot-st-editor" contenteditable="true" style="position:relative;z-index:2;min-height:470px;outline:none;white-space:pre-wrap;word-break:break-word;" placeholder="在此输入笔记、摘抄或日记，随时切换到上方「手写笔 / 荧光笔 / 遮罩胶带」直接在纸面上涂鸦圈画..."></div>' +
-            '<canvas id="iot-st-canvas" class="iot-canvas" style="z-index:5;"></canvas>' +
-            '<div id="iot-st-masks" class="iot-mask-layer" style="z-index:6;"></div>' +
+        '<div class="iot-ws-body" style="padding:12px;">' +
+          '<div id="iot-st-stage" class="iot-paper-stage ' + (PAPERS.find(function (p) { return p.id === state.paper; }) || PAPERS[0]).cls + '">' +
+            '<div id="iot-st-items-layer" style="position:absolute;inset:0;z-index:4;"></div>' +
+            '<canvas id="iot-st-canvas" class="iot-canvas" style="z-index:6;"></canvas>' +
+            '<div id="iot-st-masks" class="iot-mask-layer" style="z-index:7;"></div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -231,16 +473,130 @@
     sub.classList.add('iot-open');
 
     var stage = document.getElementById('iot-st-stage');
-    var editor = document.getElementById('iot-st-editor');
+    var itemsLayer = document.getElementById('iot-st-items-layer');
     var canvas = document.getElementById('iot-st-canvas');
     var maskLayer = document.getElementById('iot-st-masks');
-    editor.textContent = state.text;
 
-    function repaintStudio() {
+    function applyBgStyle() {
+      if (state.bgData) {
+        stage.style.backgroundImage = 'url("' + state.bgData.replace(/"/g, '') + '")';
+        stage.style.backgroundSize = 'cover';
+      } else {
+        stage.style.backgroundImage = '';
+        stage.style.backgroundSize = '';
+      }
+    }
+    applyBgStyle();
+
+    function renderFreeItems() {
+      itemsLayer.innerHTML = '';
+      state.items.forEach(function (it) {
+        var box = document.createElement('div');
+        box.className = 'iot-free-item' + (state.activeItemId === it.id && state.mode === 'layout' ? ' iot-item-active' : '');
+        box.style.left = (it.x * 100).toFixed(2) + '%';
+        box.style.top = (it.y * 100).toFixed(2) + '%';
+
+        var handle = document.createElement('div');
+        handle.className = 'iot-free-handle';
+        handle.innerHTML = '<span>✥ 拖动</span>' +
+          (it.type === 'text' ? '<span data-it-big="1" style="cursor:pointer;">A+</span><span data-it-sm="1" style="cursor:pointer;">A-</span>' :
+            '<span data-it-big="1" style="cursor:pointer;">放大</span><span data-it-sm="1" style="cursor:pointer;">缩小</span>') +
+          '<span data-it-del="1" style="cursor:pointer;">✕</span>';
+        box.appendChild(handle);
+
+        if (it.type === 'sticker') {
+          box.classList.add('iot-free-sticker');
+          var wPx = it.wPx || 96;
+          box.style.width = wPx + 'px';
+          box.style.height = wPx + 'px';
+          var img = document.createElement('img');
+          img.src = it.src;
+          box.appendChild(img);
+        } else {
+          var txt = document.createElement('div');
+          txt.className = 'iot-free-text';
+          txt.contentEditable = state.mode === 'layout' ? 'true' : 'false';
+          txt.style.fontSize = (it.fontSize || 15) + 'px';
+          txt.style.fontWeight = it.bold ? '700' : '400';
+          txt.style.color = it.color || 'var(--iot-text)';
+          if (it.bg) txt.style.background = it.bg;
+          txt.textContent = it.text || '';
+          txt.addEventListener('input', function () {
+            it.text = txt.innerText;
+          });
+          txt.addEventListener('focus', function () {
+            state.activeItemId = it.id;
+            Array.prototype.forEach.call(itemsLayer.querySelectorAll('.iot-free-item'), function (el) {
+              el.classList.toggle('iot-item-active', el === box);
+            });
+          });
+          box.appendChild(txt);
+        }
+
+        /* 选中与拖拽定位（贴纸整块可拖，文本框按住顶部手柄或边框拖动） */
+        box.addEventListener('pointerdown', function (ev) {
+          if (state.mode !== 'layout') return;
+          if (ev.target.getAttribute('data-it-del')) {
+            ev.stopPropagation();
+            state.items = state.items.filter(function (x) { return x.id !== it.id; });
+            renderFreeItems();
+            return;
+          }
+          if (ev.target.getAttribute('data-it-big')) {
+            ev.stopPropagation();
+            if (it.type === 'sticker') it.wPx = Math.min(280, (it.wPx || 96) + 20);
+            else it.fontSize = Math.min(34, (it.fontSize || 15) + 2);
+            renderFreeItems();
+            return;
+          }
+          if (ev.target.getAttribute('data-it-sm')) {
+            ev.stopPropagation();
+            if (it.type === 'sticker') it.wPx = Math.max(40, (it.wPx || 96) - 20);
+            else it.fontSize = Math.max(11, (it.fontSize || 15) - 2);
+            renderFreeItems();
+            return;
+          }
+
+          state.activeItemId = it.id;
+          Array.prototype.forEach.call(itemsLayer.querySelectorAll('.iot-free-item'), function (el) {
+            el.classList.toggle('iot-item-active', el === box);
+          });
+
+          var isHandle = !!ev.target.closest('.iot-free-handle') || it.type === 'sticker';
+          if (!isHandle) return;
+
+          ev.preventDefault();
+          ev.stopPropagation();
+          var sRect = stage.getBoundingClientRect();
+          var startX = ev.clientX, startY = ev.clientY;
+          var origX = it.x, origY = it.y;
+          var pid = ev.pointerId;
+          try { box.setPointerCapture(pid); } catch (err) {}
+
+          function onMove(me) {
+            if (me.pointerId !== pid) return;
+            it.x = IOT.clamp(origX + (me.clientX - startX) / sRect.width, 0, 0.88);
+            it.y = IOT.clamp(origY + (me.clientY - startY) / sRect.height, 0, 0.92);
+            box.style.left = (it.x * 100).toFixed(2) + '%';
+            box.style.top = (it.y * 100).toFixed(2) + '%';
+          }
+          function onUp(ue) {
+            if (ue.pointerId !== pid) return;
+            box.removeEventListener('pointermove', onMove);
+            box.removeEventListener('pointerup', onUp);
+          }
+          box.addEventListener('pointermove', onMove);
+          box.addEventListener('pointerup', onUp);
+        });
+
+        itemsLayer.appendChild(box);
+      });
+    }
+
+    function repaintStudioCanvas() {
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
       var w = Math.max(20, stage.clientWidth);
       var h = Math.max(20, stage.clientHeight);
-      if (h * dpr > 3840) dpr = 3840 / h;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       var ctx = canvas.getContext('2d');
@@ -253,33 +609,40 @@
       maskLayer.innerHTML = '';
       state.masks.forEach(function (m) {
         var strip = document.createElement('div');
-        strip.className = 'iot-mask-strip' + (m.revealed ? ' iot-revealed' : '');
+        strip.className = (IOT.brush ? IOT.brush.maskClassFor(m.style || 'mosaic') : 'iot-mask-strip') + (m.revealed ? ' iot-revealed' : '');
         strip.style.left = (m.x * 100).toFixed(2) + '%';
         strip.style.top = (m.y * 100).toFixed(2) + '%';
         strip.style.width = (m.w * 100).toFixed(2) + '%';
         strip.style.height = (m.h * 100).toFixed(2) + '%';
         strip.addEventListener('click', function () {
-          if (state.mode === 'write') {
+          if (state.mode === 'layout') {
             m.revealed = !m.revealed;
             strip.classList.toggle('iot-revealed', m.revealed);
           } else if (state.mode === 'eraser') {
             state.masks = state.masks.filter(function (x) { return x.id !== m.id; });
-            repaintStudio();
+            repaintStudioCanvas();
           }
         });
         maskLayer.appendChild(strip);
       });
     }
 
-    setTimeout(repaintStudio, 50);
-    editor.addEventListener('input', function () {
-      repaintStudio();
+    renderFreeItems();
+    setTimeout(repaintStudioCanvas, 50);
+
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.target === stage || e.target === itemsLayer) {
+        state.activeItemId = null;
+        Array.prototype.forEach.call(itemsLayer.querySelectorAll('.iot-free-item'), function (el) {
+          el.classList.remove('iot-item-active');
+        });
+      }
     });
 
-    /* 独立手账画布丝滑绘画监听 */
+    /* 画布绘画监听（同样支持柳叶出锋与离屏零漏墨） */
     var stGesture = null;
     canvas.addEventListener('pointerdown', function (e) {
-      if (state.mode === 'write') return;
+      if (state.mode === 'layout') return;
       e.preventDefault();
       var rect = canvas.getBoundingClientRect();
       var nx = IOT.clamp((e.clientX - rect.left) / rect.width, 0, 1);
@@ -291,7 +654,7 @@
       });
       if (state.undo.length > 15) state.undo.shift();
 
-      var rawPx = state.mode === 'highlighter' ? 18 : (state.mode === 'eraser' ? 18 : 3.5);
+      var rawPx = state.mode === 'highlighter' ? 18 : (state.mode === 'eraser' ? 18 : 4);
       stGesture = {
         pid: e.pointerId,
         startNX: nx,
@@ -302,10 +665,11 @@
         lastW: 1,
         stroke: {
           tool: state.mode,
+          brushStyle: 'leaf',
           color: state.color,
           normSize: Number((rawPx / Math.max(200, stage.clientWidth)).toFixed(5)),
           opacity: state.mode === 'highlighter' ? 0.34 : 1,
-          points: [{ x: nx, y: ny, w: 1 }]
+          points: [{ x: nx, y: ny, w: 0.85 }]
         }
       };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
@@ -317,26 +681,23 @@
       var rect = canvas.getBoundingClientRect();
       var nx = IOT.clamp((e.clientX - rect.left) / rect.width, 0, 1);
       var ny = IOT.clamp((e.clientY - rect.top) / rect.height, 0, 1);
-      if (state.mode === 'tape') {
-        stGesture.endNX = nx;
-        stGesture.endNY = ny;
-        return;
-      }
+      if (state.mode === 'tape') return;
+
       var cx = nx * canvas.width, cy = ny * canvas.height;
-      var sx = stGesture.lastX + (cx - stGesture.lastX) * 0.62;
-      var sy = stGesture.lastY + (cy - stGesture.lastY) * 0.62;
+      var sx = stGesture.lastX + (cx - stGesture.lastX) * 0.58;
+      var sy = stGesture.lastY + (cy - stGesture.lastY) * 0.58;
       var dist = Math.hypot(sx - stGesture.lastX, sy - stGesture.lastY);
-      if (dist < 0.8) return;
+      if (dist < 0.7) return;
       var now = performance.now();
       var spd = dist / Math.max(4, now - stGesture.lastT);
-      var w = stGesture.lastW * 0.65 + IOT.clamp(1.16 - spd * 0.22, 0.45, 1.16) * 0.35;
+      var w = stGesture.lastW * 0.62 + IOT.clamp(1.2 - spd * 0.26, 0.4, 1.2) * 0.38;
       stGesture.lastX = sx; stGesture.lastY = sy; stGesture.lastT = now; stGesture.lastW = w;
       stGesture.stroke.points.push({
         x: Number((sx / canvas.width).toFixed(4)),
         y: Number((sy / canvas.height).toFixed(4)),
         w: Number(w.toFixed(3))
       });
-      repaintStudio();
+      repaintStudioCanvas();
       if (IOT.brush) {
         IOT.brush.renderStrokeOnCtx(canvas.getContext('2d'), canvas.width, canvas.height, stGesture.stroke);
       }
@@ -353,11 +714,11 @@
         var x1 = Math.min(g.startNX, nx), w = Math.max(0.06, Math.abs(nx - g.startNX));
         var y1 = Math.min(g.startNY, ny), h = Math.abs(ny - g.startNY);
         if (h < 0.03) { h = 24 / Math.max(100, stage.clientHeight); y1 = IOT.clamp(g.startNY - h / 2, 0, 1 - h); }
-        state.masks.push({ id: 'sm_' + Date.now(), x: x1, y: y1, w: w, h: h, revealed: false });
+        state.masks.push({ id: 'sm_' + Date.now(), style: 'mosaic', x: x1, y: y1, w: w, h: h, revealed: false });
       } else {
         state.strokes.push(g.stroke);
       }
-      repaintStudio();
+      repaintStudioCanvas();
     });
 
     sub.addEventListener('click', function (e) {
@@ -367,19 +728,101 @@
         Array.prototype.forEach.call(sub.querySelectorAll('[data-st-tool]'), function (b) {
           b.classList.toggle('iot-primary', b === tBtn);
         });
-        canvas.classList.toggle('iot-active', state.mode !== 'write');
-        editor.setAttribute('contenteditable', state.mode === 'write' ? 'true' : 'false');
+        canvas.classList.toggle('iot-active', state.mode !== 'layout');
+        renderFreeItems();
         return;
       }
+
       var cBtn = e.target.closest('[data-st-col]');
       if (cBtn) {
         state.color = cBtn.getAttribute('data-st-col');
-        IOT.toast('手账墨色已切换');
+        Array.prototype.forEach.call(sub.querySelectorAll('[data-st-col]'), function (b) {
+          b.classList.toggle('iot-col-active', b === cBtn);
+        });
+        /* 若当前在排版模式且选中了一个文本框，同步修改该文本框字色！ */
+        if (state.mode === 'layout' && state.activeItemId) {
+          var targetIt = state.items.find(function (x) { return x.id === state.activeItemId; });
+          if (targetIt && targetIt.type === 'text') {
+            targetIt.color = state.color;
+            renderFreeItems();
+          }
+        }
       }
+    });
+
+    document.getElementById('iot-add-textbox').addEventListener('click', function () {
+      state.mode = 'layout';
+      var id = 'it_' + Date.now();
+      state.items.push({
+        id: id,
+        type: 'text',
+        x: 0.12 + (state.items.length % 4) * 0.04,
+        y: 0.16 + (state.items.length % 5) * 0.06,
+        fontSize: 15,
+        bold: false,
+        color: state.color,
+        text: '点击编辑文字（按住上方手柄可任意拖动位置）'
+      });
+      state.activeItemId = id;
+      canvas.classList.remove('iot-active');
+      renderFreeItems();
+    });
+
+    var fileSticker = document.getElementById('iot-file-sticker');
+    document.getElementById('iot-add-sticker').addEventListener('click', function () {
+      fileSticker.click();
+    });
+    fileSticker.addEventListener('change', function (ev) {
+      var f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var id = 'stk_' + Date.now();
+        state.mode = 'layout';
+        state.items.push({ id: id, type: 'sticker', x: 0.35, y: 0.3, wPx: 110, src: String(rd.result) });
+        state.activeItemId = id;
+        canvas.classList.remove('iot-active');
+        renderFreeItems();
+      };
+      rd.readAsDataURL(f);
+    });
+
+    var fileBg = document.getElementById('iot-file-bg');
+    document.getElementById('iot-add-bg').addEventListener('click', function () {
+      fileBg.click();
+    });
+    fileBg.addEventListener('change', function (ev) {
+      var f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        state.bgData = String(rd.result);
+        applyBgStyle();
+        IOT.toast('自定义手账底图已铺设');
+      };
+      rd.readAsDataURL(f);
+    });
+
+    document.getElementById('iot-st-tpl').addEventListener('change', function (e) {
+      var key = e.target.value;
+      if (!key) return;
+      if (key === 'blank') {
+        state.items = [];
+        state.bgData = '';
+        applyBgStyle();
+      } else if (TEMPLATES[key]) {
+        state.items = JSON.parse(JSON.stringify(TEMPLATES[key])).map(function (t, idx) {
+          return Object.assign({ id: 'tpl_' + Date.now() + '_' + idx }, t);
+        });
+      }
+      e.target.value = '';
+      renderFreeItems();
     });
 
     document.getElementById('iot-st-paper').addEventListener('change', function (e) {
       state.paper = e.target.value;
+      state.bgData = '';
+      applyBgStyle();
       var pObj = PAPERS.find(function (p) { return p.id === state.paper; }) || PAPERS[0];
       stage.className = 'iot-paper-stage ' + pObj.cls;
     });
@@ -389,13 +832,21 @@
       var prev = state.undo.pop();
       state.strokes = prev.strokes;
       state.masks = prev.masks;
-      repaintStudio();
+      repaintStudioCanvas();
     });
 
-    function collectCurrentNoteObject() {
+    async function saveStudioNote() {
       var pObj = PAPERS.find(function (p) { return p.id === state.paper; }) || PAPERS[0];
-      var ttl = document.getElementById('iot-st-title').value.trim() || ('手账随笔 · ' + pObj.name);
-      return {
+      var ttl = document.getElementById('iot-st-title').value.trim() || ('自由手账 · ' + pObj.name);
+      var summaryText = state.items
+        .filter(function (x) { return x.type === 'text' && x.text; })
+        .map(function (x) { return x.text; })
+        .join('\n');
+
+      if (state.bgData) await IOT.db.set('bg_' + state.id, state.bgData);
+      else await IOT.db.del('bg_' + state.id);
+
+      var obj = {
         id: state.id,
         title: ttl,
         type: 'free-note',
@@ -405,189 +856,105 @@
         mesId: '',
         paper: pObj.id,
         paperName: pObj.name,
-        text: (editor.innerText || '').trim(),
-        aspectRatio: Number((stage.clientHeight / Math.max(1, stage.clientWidth)).toFixed(4)),
+        text: summaryText.slice(0, 3000),
+        items: state.items,
         strokes: state.strokes,
         masks: state.masks,
-        tags: [pObj.name],
+        starred: existing ? !!existing.starred : false,
+        tags: existing && existing.tags ? existing.tags : [pObj.name],
         createdAt: existing ? existing.createdAt : Date.now()
       };
-    }
 
-    document.getElementById('iot-st-save').addEventListener('click', function () {
-      var obj = collectCurrentNoteObject();
       var list = IOT.loadVault();
       var idx = list.findIndex(function (x) { return x.id === obj.id; });
       if (idx >= 0) list[idx] = obj;
       else list.unshift(obj);
       IOT.saveVault(list);
       if (IOT.vault) IOT.vault.refresh();
-      IOT.toast('《' + obj.title + '》已保存至藏笺夹！');
+      return obj;
+    }
+
+    document.getElementById('iot-st-save').addEventListener('click', async function () {
+      var obj = await saveStudioNote();
+      IOT.toast('《' + obj.title + '》已存入藏笺夹！');
       closeSubModal();
     });
 
-    document.getElementById('iot-st-exp').addEventListener('click', function () {
-      exportCardImage(collectCurrentNoteObject());
+    document.getElementById('iot-st-exp').addEventListener('click', async function () {
+      state.activeItemId = null;
+      renderFreeItems();
+      try {
+        var png = await captureDomElementToPng(stage, getComputedStyle(stage).backgroundColor || '#2e2725');
+        showImageExportModal(png, document.getElementById('iot-st-title').value || '自由手账');
+      } catch (err) {
+        var obj = await saveStudioNote();
+        exportFallbackCanvas(obj);
+      }
     });
 
     document.getElementById('iot-st-fs').addEventListener('click', function () {
       document.getElementById('iot-studio-box').classList.toggle('iot-fs');
-      setTimeout(repaintStudio, 60);
+      setTimeout(repaintStudioCanvas, 70);
     });
 
     document.getElementById('iot-st-close').addEventListener('click', closeSubModal);
   }
 
-  /* =========================================================
-     3. 高清手账长图合成导出器（原生 Canvas 排版 + 长按存相册预览窗）
-     ========================================================= */
-  function wrapLines(ctx, text, maxWidth) {
-    var paragraphs = String(text || '').split(/\r?\n/);
-    var lines = [];
-    paragraphs.forEach(function (para) {
-      if (!para) { lines.push(''); return; }
-      var cur = '';
-      for (var i = 0; i < para.length; i++) {
-        var ch = para[i];
-        if (ctx.measureText(cur + ch).width > maxWidth && cur) {
-          lines.push(cur);
-          cur = ch;
-        } else {
-          cur += ch;
-        }
-      }
-      if (cur) lines.push(cur);
-    });
-    return lines;
-  }
-
-  function exportCardImage(item) {
-    var themeObj = IOT.THEMES.find(function (t) { return t.id === IOT.settings.theme; }) || IOT.THEMES[0];
-    var isLight = themeObj.id.indexOf('light') === 0;
-    var bgCol = themeObj.bg || '#1c1817';
-    var accentCol = themeObj.fg || '#c89693';
-    var txtCol = isLight ? '#2f2523' : '#ece2df';
-    var subCol = isLight ? '#82706c' : '#a3938f';
-
-    var W = 750;
-    var padX = 52;
-    var contentW = W - padX * 2;
-    var lineH = 38;
-
-    var measureC = document.createElement('canvas');
-    var mCtx = measureC.getContext('2d');
-    mCtx.font = '23px "PingFang SC", "Microsoft YaHei", sans-serif';
-    var bodyLines = wrapLines(mCtx, item.text || '', contentW);
-    var bodyH = Math.max(260, bodyLines.length * lineH + 40);
-    var headerH = 138;
-    var footerH = 74;
-    var H = Math.min(7600, headerH + bodyH + footerH);
-
+  /* 兜底纯 Canvas 导出 + 实景导出预览弹窗（支持实时切换「含头像顶栏 / 仅正文区」） */
+  function exportFallbackCanvas(item) {
     var out = document.createElement('canvas');
-    out.width = W;
-    out.height = H;
+    out.width = 750;
+    out.height = 1000;
     var ctx = out.getContext('2d');
-
-    /* 纸张背景与精致边框 */
-    ctx.fillStyle = bgCol;
-    ctx.fillRect(0, 0, W, H);
-
-    if (item.paper === 'grid') {
-      ctx.strokeStyle = isLight ? 'rgba(168,70,86,0.1)' : 'rgba(200,150,147,0.09)';
-      ctx.lineWidth = 1;
-      for (var gx = padX; gx < W - padX; gx += 28) { ctx.beginPath(); ctx.moveTo(gx, headerH); ctx.lineTo(gx, H - footerH); ctx.stroke(); }
-      for (var gy = headerH; gy < H - footerH; gy += 28) { ctx.beginPath(); ctx.moveTo(padX, gy); ctx.lineTo(W - padX, gy); ctx.stroke(); }
-    } else if (item.paper === 'lined') {
-      ctx.strokeStyle = isLight ? 'rgba(168,70,86,0.14)' : 'rgba(200,150,147,0.12)';
-      for (var ly = headerH + lineH; ly < H - footerH; ly += lineH) {
-        ctx.beginPath(); ctx.moveTo(padX, ly); ctx.lineTo(W - padX, ly); ctx.stroke();
-      }
+    ctx.fillStyle = '#1c1817';
+    ctx.fillRect(0, 0, 750, 1000);
+    ctx.fillStyle = '#c89693';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(item.title || '时光之墨手账', 44, 64);
+    ctx.fillStyle = '#e6dad6';
+    ctx.font = '21px sans-serif';
+    var lines = String(item.text || '').split(/\r?\n/);
+    for (var i = 0; i < Math.min(lines.length, 24); i++) {
+      ctx.fillText(lines[i].slice(0, 30), 44, 120 + i * 34);
     }
-
-    ctx.strokeStyle = accentCol;
-    ctx.globalAlpha = 0.45;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(20, 20, W - 40, H - 40);
-    ctx.globalAlpha = 1;
-
-    /* 标题与分隔线 */
-    ctx.fillStyle = accentCol;
-    ctx.font = 'bold 28px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText((item.title || '时光之墨 · 藏笺').slice(0, 24), padX, 72);
-
-    ctx.fillStyle = subCol;
-    ctx.font = '18px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText((item.charName || '手札') + (item.mesId ? ' · #' + item.mesId + '楼' : ''), padX, 106);
-
-    ctx.strokeStyle = accentCol;
-    ctx.globalAlpha = 0.28;
-    ctx.beginPath(); ctx.moveTo(padX, 124); ctx.lineTo(W - padX, 124); ctx.stroke();
-    ctx.globalAlpha = 1;
-
-    /* 正文排版 */
-    ctx.fillStyle = txtCol;
-    ctx.font = '23px "PingFang SC", "Microsoft YaHei", sans-serif';
-    for (var i = 0; i < bodyLines.length; i++) {
-      var y = headerH + 28 + i * lineH;
-      if (y > H - footerH - 10) break;
-      ctx.fillText(bodyLines[i], padX, y);
-    }
-
-    /* 1:1 叠合真迹涂鸦层 */
-    if (IOT.brush && Array.isArray(item.strokes) && item.strokes.length) {
-      var inkLayer = document.createElement('canvas');
-      inkLayer.width = contentW;
-      inkLayer.height = bodyH;
-      var iCtx = inkLayer.getContext('2d');
-      item.strokes.forEach(function (st) {
-        IOT.brush.renderStrokeOnCtx(iCtx, contentW, bodyH, st);
-      });
-      ctx.drawImage(inkLayer, padX, headerH);
-    }
-
-    /* 叠合未揭开的和纸记忆遮罩 */
-    if (Array.isArray(item.masks)) {
-      item.masks.forEach(function (m) {
-        if (m.revealed) return;
-        ctx.fillStyle = accentCol;
-        ctx.globalAlpha = 0.88;
-        ctx.fillRect(padX + m.x * contentW, headerH + m.y * bodyH, m.w * contentW, m.h * bodyH);
-        ctx.globalAlpha = 1;
-      });
-    }
-
-    /* 页脚印记 */
-    ctx.fillStyle = subCol;
-    ctx.font = '17px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('Ink of Time · 时光之墨手账馆', padX, H - 36);
-
-    var dataUrl = out.toDataURL('image/png');
-    showImageExportModal(dataUrl, item.title || 'InkOfTime');
+    showImageExportModal(out.toDataURL('image/png'), item.title || 'InkOfTime');
   }
 
-  function showImageExportModal(dataUrl, title) {
+  function showImageExportModal(dataUrl, title, onToggleScope, currentFullScope) {
     var sub = ensureSubModal();
     sub.innerHTML =
-      '<div class="iot-sub-box" style="max-width:560px;height:auto;max-height:90vh;">' +
+      '<div class="iot-sub-box" style="max-width:580px;height:auto;max-height:91vh;">' +
         '<div class="iot-ws-header">' +
-          '<span style="font-size:13px;font-weight:700;color:var(--iot-accent);">超清手账切图已生成！（长按下方图片可存相册）</span>' +
+          '<span style="font-size:13px;font-weight:700;color:var(--iot-accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">手账实景图已生成（长按图片存相册）</span>' +
           '<div class="iot-ws-actions">' +
-            '<button type="button" class="iot-pill-btn iot-primary" id="iot-dl-img-btn">' + IOT.svg('download', 14) + '<span>下载PNG</span></button>' +
-            '<button type="button" class="iot-pill-btn" id="iot-exp-close">' + IOT.svg('close', 15) + '</button>' +
+            (typeof onToggleScope === 'function' ? (
+              '<button type="button" class="iot-pill-btn" id="iot-toggle-scope-btn">' +
+                (currentFullScope ? '切为：仅正文区' : '切为：含头像顶栏') +
+              '</button>'
+            ) : '') +
+            '<button type="button" class="iot-pill-btn iot-primary" id="iot-dl-img-btn">' + IOT.svg('download', 13) + '<span>下载</span></button>' +
+            '<button type="button" class="iot-icon-circle" id="iot-exp-close">' + IOT.svg('close', 15) + '</button>' +
           '</div>' +
         '</div>' +
         '<div class="iot-ws-body" style="text-align:center;padding:14px;">' +
-          '<img src="' + dataUrl + '" alt="手账长图" style="max-width:100%;border-radius:12px;border:1px solid var(--iot-border-strong);box-shadow:var(--iot-shadow);"/>' +
+          '<img src="' + dataUrl + '" alt="手账实景长图" style="max-width:100%;border-radius:12px;border:1px solid var(--iot-border-strong);box-shadow:var(--iot-shadow);"/>' +
         '</div>' +
       '</div>';
     sub.classList.add('iot-open');
+
+    var scopeBtn = document.getElementById('iot-toggle-scope-btn');
+    if (scopeBtn && typeof onToggleScope === 'function') {
+      scopeBtn.addEventListener('click', function () {
+        onToggleScope(!currentFullScope);
+      });
+    }
 
     document.getElementById('iot-dl-img-btn').addEventListener('click', function () {
       var a = document.createElement('a');
       a.href = dataUrl;
       a.download = String(title).replace(/[\\/:*?"<>|]/g, '_') + '.png';
       a.click();
-      IOT.toast('已触发图片下载');
+      IOT.toast('已触发 PNG 下载');
     });
     document.getElementById('iot-exp-close').addEventListener('click', closeSubModal);
   }
@@ -596,7 +963,8 @@
     init: function () {},
     openViewer: openViewer,
     openStudio: openStudio,
-    exportCardImage: exportCardImage
+    exportLiveDomFloor: exportLiveDomFloor,
+    exportCardImage: exportFallbackCanvas
   };
 
 })();
