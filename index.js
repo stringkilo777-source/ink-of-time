@@ -3,7 +3,7 @@
 
   var PLUGIN_ID = 'ink-of-time';
   var LEGACY_ID = 'st-graffiti';
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var AUTHOR = 'stringkilo777';
   var FAB_SIZE = 46;
   var FAB_HIDE = 16;
@@ -30,7 +30,8 @@
     customFabUrl: '',
     autoStraighten: true,
     maskStyle: 'washi',
-    shelfMode: 'all'
+    activeBrushId: 'charcoal',
+    defaultFont: 'inherit'
   };
 
   var SVG_PATHS = {
@@ -38,6 +39,7 @@
     cursor: '<path d="M4 4l7.07 17 2.51-7.39L21 11.07z"/>',
     pen: '<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
     highlighter: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
+    type: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
     tape: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v10M17 7v10" stroke-dasharray="2 2"/>',
     eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
     toolbox: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
@@ -56,6 +58,8 @@
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     expand: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>',
     shrink: '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
     check: '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
@@ -100,7 +104,7 @@
 
   function pixelSvg(name, size) {
     if (window.IOT_PIXEL && typeof window.IOT_PIXEL.render === 'function') {
-      return window.IOT_PIXEL.render(name, size || 64);
+      return window.IOT_PIXEL.render(name, size || 72);
     }
     return svg('sparkle', size || 32);
   }
@@ -280,7 +284,6 @@
     root.id = 'iot-root';
     root.setAttribute('data-iot-theme', settings.theme || 'dark-mocha');
 
-    /* 砍掉冗余空白手账台，快捷菜单聚焦三大核心高频入口 */
     root.innerHTML =
       '<div id="iot-toast"></div>' +
       '<div id="iot-fab" title="时光之墨"></div>' +
@@ -409,7 +412,7 @@
       '</div>' +
       '<div class="inline-drawer-content" style="padding:8px 0;display:flex;flex-direction:column;gap:8px;">' +
         '<div id="iot-ext-open-ws" class="menu_button" style="text-align:center;padding:8px;">打开「时光之墨」主馆面板</div>' +
-        '<div id="iot-ext-open-qc" class="menu_button" style="text-align:center;padding:8px;">按楼层号 / 轻点收藏楼层</div>' +
+        '<div id="iot-ext-open-tools" class="menu_button" style="text-align:center;padding:8px;">打开「笔刷试写与云端字库」</div>' +
         '<label class="checkbox_label" style="display:flex;align-items:center;gap:8px;">' +
           '<input type="checkbox" id="iot-ext-show-fab" ' + (settings.showFab ? 'checked' : '') + '/>' +
           '<span>显示屏幕悬浮球</span>' +
@@ -421,8 +424,8 @@
     wrap.querySelector('#iot-ext-open-ws').addEventListener('click', function () {
       if (window.IOT.vault) window.IOT.vault.open('clips');
     });
-    wrap.querySelector('#iot-ext-open-qc').addEventListener('click', function () {
-      if (window.IOT.vault) window.IOT.vault.openQuickCollectModal();
+    wrap.querySelector('#iot-ext-open-tools').addEventListener('click', function () {
+      if (window.IOT.vault) window.IOT.vault.open('tools');
     });
     wrap.querySelector('#iot-ext-show-fab').addEventListener('change', function (e) {
       settings.showFab = !!e.target.checked;
@@ -465,6 +468,7 @@
     applyTheme: applyTheme,
     resetFabPos: resetFabPos,
     renderFabIcon: renderFabIcon,
+    tools: null,
     brush: null,
     vault: null
   };
@@ -486,9 +490,11 @@
       mountExtensionSettings();
 
       await loadScript('pixel-icons.js');
+      await loadScript('tools-fonts.js');
       await loadScript('brush-engine.js');
       await loadScript('vault-panel.js');
 
+      if (window.IOT.tools && window.IOT.tools.init) window.IOT.tools.init();
       if (window.IOT.brush && window.IOT.brush.init) window.IOT.brush.init();
       if (window.IOT.vault && window.IOT.vault.init) window.IOT.vault.init();
 
