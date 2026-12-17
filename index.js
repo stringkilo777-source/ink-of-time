@@ -10,14 +10,14 @@
   var SNAP_ZONE = 14;
 
   var THEMES = [
-    { id: 'dark-mocha',    name: '夜 · 摩卡豆沙', bg: '#25201e', fg: '#c89693', filter: 'hue-rotate(14deg) saturate(0.62) brightness(0.95)' },
-    { id: 'dark-sakura',   name: '夜 · 暗樱墨染', bg: '#211c24', fg: '#ff859d', filter: 'none' },
-    { id: 'dark-jade',     name: '夜 · 青黛红月', bg: '#15272b', fg: '#d65d66', filter: 'hue-rotate(6deg) saturate(0.86)' },
-    { id: 'dark-cinnabar', name: '夜 · 玄青朱砂', bg: '#201e1e', fg: '#db5e3e', filter: 'hue-rotate(24deg) saturate(1.15)' },
-    { id: 'light-paper',   name: '日 · 宣纸桃墨', bg: '#f3ede4', fg: '#a84656', filter: 'hue-rotate(2deg) saturate(0.82)' },
-    { id: 'light-cloud',   name: '日 · 桃粉云白', bg: '#fcf3f6', fg: '#d96b86', filter: 'saturate(0.92)' },
-    { id: 'light-apricot', name: '日 · 赭樱奶杏', bg: '#f4eee9', fg: '#8f5d60', filter: 'hue-rotate(10deg) saturate(0.52) brightness(0.92)' },
-    { id: 'st-native',     name: '随 · 酒馆原生', bg: '#28282e', fg: '#c89693', filter: 'hue-rotate(12deg) saturate(0.75)' }
+    { id: 'dark-mocha',    name: '夜 · 摩卡豆沙', short: '摩卡豆沙', bg: '#25201e', fg: '#c89693' },
+    { id: 'dark-sakura',   name: '夜 · 暗樱墨染', short: '暗樱墨染', bg: '#211c24', fg: '#ff859d' },
+    { id: 'dark-jade',     name: '夜 · 青黛红月', short: '青黛红月', bg: '#15272b', fg: '#d65d66' },
+    { id: 'dark-cinnabar', name: '夜 · 玄青朱砂', short: '玄青朱砂', bg: '#201e1e', fg: '#db5e3e' },
+    { id: 'light-paper',   name: '日 · 宣纸桃墨', short: '宣纸桃墨', bg: '#f3ede4', fg: '#a84656' },
+    { id: 'light-cloud',   name: '日 · 桃粉云白', short: '桃粉云白', bg: '#fcf3f6', fg: '#d96b86' },
+    { id: 'light-apricot', name: '日 · 赭樱奶杏', short: '赭樱奶杏', bg: '#f4eee9', fg: '#8f5d60' },
+    { id: 'st-native',     name: '随 · 酒馆原生', short: '跟随酒馆', bg: '#28282e', fg: '#c89693' }
   ];
 
   var DEFAULT_SETTINGS = {
@@ -29,12 +29,10 @@
     fabTop: null,
     customFabUrl: '',
     autoStraighten: true,
-    captureFullMes: false, /* 开关：false=仅截取正文手账区，true=包含头像与楼层顶栏 */
-    iconFollowTheme: false, /* 开关：false=100%保持原图黑粉不偏色，true=原图智能跟随主题色相 */
-    gameIconUrls: {}
+    maskStyle: 'washi',
+    shelfMode: 'all'
   };
 
-  /* 精致线性 SVG 图标库（同时提供玩伴页未传原图时的优雅细线徽章兜底） */
   var SVG_PATHS = {
     nib: '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/>',
     cursor: '<path d="M4 4l7.07 17 2.51-7.39L21 11.07z"/>',
@@ -58,118 +56,10 @@
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     expand: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>',
     shrink: '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>',
-    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     check: '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
-    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
-    type: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
-    sticker: '<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M14 3v4a2 2 0 0 0 2 2h4"/><circle cx="10" cy="13" r="1"/><circle cx="14" cy="13" r="1"/><path d="M9.5 16c.8.7 1.6 1 2.5 1s1.7-.3 2.5-1"/>',
-    /* 玩伴六模块优雅细线徽章（未上传原图时的清爽占位） */
-    g_pictionary: '<rect x="2" y="8" width="20" height="12" rx="4"/><path d="M6 14h4M8 12v4"/><circle cx="15.5" cy="13" r="1" fill="currentColor"/><circle cx="17.5" cy="15" r="1" fill="currentColor"/><path d="m14 3-4 5"/>',
-    g_cojournal: '<path d="M2 4h7a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/><path d="M16 9h3M6 9h3"/>',
-    g_secret: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.2"/>',
-    g_bubble: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><path d="M12 13.5s-2.5-1.6-2.5-3.2a1.4 1.4 0 0 1 2.5-.8 1.4 1.4 0 0 1 2.5.8c0 1.6-2.5 3.2-2.5 3.2z"/>',
-    g_moment: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-    g_fortune: '<circle cx="12" cy="10" r="7"/><path d="M7 20h10"/><path d="M9 17l-1 3M15 17l1 3"/><path d="m12 6 .8 2.2L15 9l-2.2.8L12 12l-.8-2.2L9 9l2.2-.8z"/>'
-  };
-
-  /* =========================================================
-     IndexedDB 独立资产仓库（存背景大图、贴纸、游戏原图、无截断楼层快照）
-     完全不占酒馆聊天记录体积，也不爆 localStorage 5MB 限制
-     ========================================================= */
-  var memFallback = {};
-  var dbPromise = null;
-
-  function openAssetDB() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise(function (resolve) {
-      try {
-        if (typeof indexedDB === 'undefined') { resolve(null); return; }
-        var req = indexedDB.open('InkOfTime_Assets_v1', 1);
-        req.onupgradeneeded = function (ev) {
-          var db = ev.target.result;
-          if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
-        };
-        req.onsuccess = function (ev) { resolve(ev.target.result); };
-        req.onerror = function () { resolve(null); };
-      } catch (e) {
-        resolve(null);
-      }
-    });
-    return dbPromise;
-  }
-
-  var assetDB = {
-    set: function (key, val) {
-      memFallback[key] = val;
-      return openAssetDB().then(function (db) {
-        if (!db) return false;
-        return new Promise(function (resolve) {
-          try {
-            var tx = db.transaction('kv', 'readwrite');
-            tx.objectStore('kv').put(val, key);
-            tx.oncomplete = function () { resolve(true); };
-            tx.onerror = function () { resolve(false); };
-          } catch (e) { resolve(false); }
-        });
-      });
-    },
-    get: function (key) {
-      return openAssetDB().then(function (db) {
-        if (!db) return memFallback[key] || null;
-        return new Promise(function (resolve) {
-          try {
-            var tx = db.transaction('kv', 'readonly');
-            var req = tx.objectStore('kv').get(key);
-            req.onsuccess = function () { resolve(req.result !== undefined ? req.result : (memFallback[key] || null)); };
-            req.onerror = function () { resolve(memFallback[key] || null); };
-          } catch (e) { resolve(memFallback[key] || null); }
-        });
-      });
-    },
-    del: function (key) {
-      delete memFallback[key];
-      return openAssetDB().then(function (db) {
-        if (!db) return false;
-        return new Promise(function (resolve) {
-          try {
-            var tx = db.transaction('kv', 'readwrite');
-            tx.objectStore('kv').delete(key);
-            tx.oncomplete = function () { resolve(true); };
-            tx.onerror = function () { resolve(false); };
-          } catch (e) { resolve(false); }
-        });
-      });
-    },
-    listPrefix: function (prefix) {
-      return openAssetDB().then(function (db) {
-        if (!db) {
-          return Object.keys(memFallback)
-            .filter(function (k) { return k.indexOf(prefix) === 0; })
-            .map(function (k) { return { key: k, val: memFallback[k] }; });
-        }
-        return new Promise(function (resolve) {
-          var out = [];
-          try {
-            var tx = db.transaction('kv', 'readonly');
-            var curReq = tx.objectStore('kv').openCursor();
-            curReq.onsuccess = function (ev) {
-              var cursor = ev.target.result;
-              if (cursor) {
-                if (String(cursor.key).indexOf(prefix) === 0) {
-                  out.push({ key: String(cursor.key), val: cursor.value });
-                }
-                cursor.continue();
-              } else {
-                resolve(out);
-              }
-            };
-            curReq.onerror = function () { resolve(out); };
-          } catch (e) { resolve(out); }
-        });
-      });
-    }
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'
   };
 
   var detectedBasePath = (function () {
@@ -208,6 +98,13 @@
       body + '</svg>';
   }
 
+  function pixelSvg(name, size) {
+    if (window.IOT_PIXEL && typeof window.IOT_PIXEL.render === 'function') {
+      return window.IOT_PIXEL.render(name, size || 64);
+    }
+    return svg('sparkle', size || 32);
+  }
+
   function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
   }
@@ -225,9 +122,6 @@
     } catch (e) {}
     settings = Object.assign({}, DEFAULT_SETTINGS, fromExt, fromLocal);
     if (settings.theme === 'dark-gold') settings.theme = 'dark-mocha';
-    if (!settings.gameIconUrls || typeof settings.gameIconUrls !== 'object') {
-      settings.gameIconUrls = {};
-    }
   }
 
   function saveSettings() {
@@ -296,13 +190,7 @@
         return ctx.characters[ctx.characterId].name || '未命名角色';
       }
     } catch (e) {}
-    return '自由手札';
-  }
-
-  function getIconFilterCss() {
-    if (!settings.iconFollowTheme) return 'none';
-    var found = THEMES.find(function (t) { return t.id === settings.theme; });
-    return (found && found.filter) ? found.filter : 'none';
+    return '默认书架';
   }
 
   var toastTimer = null;
@@ -325,7 +213,11 @@
     document.documentElement.setAttribute('data-iot-theme', found.id);
     saveSettings();
     var label = document.getElementById('iot-theme-label');
-    if (label) label.textContent = found.name;
+    if (label) label.textContent = found.short || found.name;
+    var pair = document.getElementById('iot-header-swatch');
+    if (pair) {
+      pair.innerHTML = '<i style="background:' + found.bg + '"></i><i style="background:' + found.fg + '"></i>';
+    }
   }
 
   function getDefaultFabPos() {
@@ -373,8 +265,8 @@
     }
     menu.classList.add('iot-open');
     var rect = fab.getBoundingClientRect();
-    var mw = menu.offsetWidth || 152;
-    var mh = menu.offsetHeight || 168;
+    var mw = menu.offsetWidth || 148;
+    var mh = menu.offsetHeight || 132;
     var left = rect.left > window.innerWidth / 2 ? rect.left - mw - 10 : rect.right + 10;
     left = clamp(left, 8, Math.max(8, window.innerWidth - mw - 8));
     var top = clamp(rect.top + rect.height / 2 - mh / 2, 12, Math.max(12, window.innerHeight - mh - 12));
@@ -388,13 +280,13 @@
     root.id = 'iot-root';
     root.setAttribute('data-iot-theme', settings.theme || 'dark-mocha');
 
+    /* 砍掉冗余空白手账台，快捷菜单聚焦三大核心高频入口 */
     root.innerHTML =
       '<div id="iot-toast"></div>' +
       '<div id="iot-fab" title="时光之墨"></div>' +
       '<div id="iot-quick-menu">' +
         '<button type="button" class="iot-q-btn" data-iot-q="draw">' + svg('pen', 16) + '<span>楼层涂鸦</span></button>' +
-        '<button type="button" class="iot-q-btn" data-iot-q="collect">' + svg('bookmark', 16) + '<span>收藏楼层</span></button>' +
-        '<button type="button" class="iot-q-btn" data-iot-q="studio">' + svg('edit', 16) + '<span>手账画布台</span></button>' +
+        '<button type="button" class="iot-q-btn" data-iot-q="collect">' + svg('bookmark', 16) + '<span>快捷藏楼</span></button>' +
         '<button type="button" class="iot-q-btn" data-iot-q="vault">' + svg('book', 16) + '<span>时光主馆</span></button>' +
       '</div>';
 
@@ -475,8 +367,7 @@
         toggleQuickMenu(false);
         var act = qBtn.getAttribute('data-iot-q');
         if (act === 'draw' && window.IOT.brush) window.IOT.brush.enterDraw();
-        else if (act === 'collect' && window.IOT.vault) window.IOT.vault.openFloorCollector();
-        else if (act === 'studio' && window.IOT.studio) window.IOT.studio.openStudio();
+        else if (act === 'collect' && window.IOT.vault) window.IOT.vault.openQuickCollectModal();
         else if (act === 'vault' && window.IOT.vault) window.IOT.vault.open('clips');
         return;
       }
@@ -518,7 +409,7 @@
       '</div>' +
       '<div class="inline-drawer-content" style="padding:8px 0;display:flex;flex-direction:column;gap:8px;">' +
         '<div id="iot-ext-open-ws" class="menu_button" style="text-align:center;padding:8px;">打开「时光之墨」主馆面板</div>' +
-        '<div id="iot-ext-open-st" class="menu_button" style="text-align:center;padding:8px;">打开「自由手账画布台」</div>' +
+        '<div id="iot-ext-open-qc" class="menu_button" style="text-align:center;padding:8px;">按楼层号 / 轻点收藏楼层</div>' +
         '<label class="checkbox_label" style="display:flex;align-items:center;gap:8px;">' +
           '<input type="checkbox" id="iot-ext-show-fab" ' + (settings.showFab ? 'checked' : '') + '/>' +
           '<span>显示屏幕悬浮球</span>' +
@@ -530,8 +421,8 @@
     wrap.querySelector('#iot-ext-open-ws').addEventListener('click', function () {
       if (window.IOT.vault) window.IOT.vault.open('clips');
     });
-    wrap.querySelector('#iot-ext-open-st').addEventListener('click', function () {
-      if (window.IOT.studio) window.IOT.studio.openStudio();
+    wrap.querySelector('#iot-ext-open-qc').addEventListener('click', function () {
+      if (window.IOT.vault) window.IOT.vault.openQuickCollectModal();
     });
     wrap.querySelector('#iot-ext-show-fab').addEventListener('change', function (e) {
       settings.showFab = !!e.target.checked;
@@ -560,13 +451,12 @@
     AUTHOR: AUTHOR,
     MAX_FLOORS: 10,
     THEMES: THEMES,
-    db: assetDB,
     get settings() { return settings; },
     getCtx: getCtx,
     getChatId: getChatId,
     getCharName: getCharName,
-    getIconFilterCss: getIconFilterCss,
     svg: svg,
+    pixelSvg: pixelSvg,
     clamp: clamp,
     toast: toast,
     saveSettings: saveSettings,
@@ -576,8 +466,7 @@
     resetFabPos: resetFabPos,
     renderFabIcon: renderFabIcon,
     brush: null,
-    vault: null,
-    studio: null
+    vault: null
   };
 
   var initDone = false;
@@ -596,20 +485,19 @@
       mountWandMenu();
       mountExtensionSettings();
 
+      await loadScript('pixel-icons.js');
       await loadScript('brush-engine.js');
       await loadScript('vault-panel.js');
-      await loadScript('studio-export.js');
 
       if (window.IOT.brush && window.IOT.brush.init) window.IOT.brush.init();
       if (window.IOT.vault && window.IOT.vault.init) window.IOT.vault.init();
-      if (window.IOT.studio && window.IOT.studio.init) window.IOT.studio.init();
 
       setTimeout(function () {
         mountWandMenu();
         mountExtensionSettings();
       }, 1500);
 
-      console.log('[InkOfTime] v' + VERSION + ' initialized.');
+      console.log('[InkOfTime] v' + VERSION + ' ready.');
     } catch (err) {
       console.warn('[InkOfTime] init error:', err);
     }
