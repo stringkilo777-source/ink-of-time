@@ -3,7 +3,7 @@
 
   var PLUGIN_ID = 'ink-of-time';
   var LEGACY_ID = 'st-graffiti';
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
   var AUTHOR = 'stringkilo777';
   var FAB_SIZE = 46;
   var FAB_HIDE = 16;
@@ -31,7 +31,7 @@
     autoStraighten: true,
     maskStyle: 'washi',
     activeBrushId: 'charcoal',
-    defaultFont: 'inherit'
+    defaultFont: 'zeo_256'
   };
 
   var SVG_PATHS = {
@@ -104,9 +104,9 @@
 
   function pixelSvg(name, size) {
     if (window.IOT_PIXEL && typeof window.IOT_PIXEL.render === 'function') {
-      return window.IOT_PIXEL.render(name, size || 72);
+      return window.IOT_PIXEL.render(name, size || 92);
     }
-    return svg('sparkle', size || 32);
+    return svg('sparkle', size || 36);
   }
 
   function clamp(v, min, max) {
@@ -143,33 +143,186 @@
     } catch (e) {}
   }
 
-  function loadVault() {
+  /* =========================================================
+     IndexedDB 大容量异步藏笺数据库（突破 localStorage 5MB 上限 + 真实写入校验）
+     ========================================================= */
+  var DB_NAME = 'InkOfTime_VaultDB';
+  var DB_STORE = 'vault_kv';
+  var dbInstance = null;
+  var vaultMemoryCache = [];
+  var storageDiag = {
+    engine: '初始化中',
+    lastWriteOk: true,
+    lastWriteTime: '',
+    lastError: '',
+    migratedFromLS: false
+  };
+
+  function openVaultDB() {
+    return new Promise(function (resolve) {
+      if (dbInstance) { resolve(dbInstance); return; }
+      if (typeof indexedDB === 'undefined') { resolve(null); return; }
+      try {
+        var req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = function (ev) {
+          var db = ev.target.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) {
+            db.createObjectStore(DB_STORE);
+          }
+        };
+        req.onsuccess = function (ev) {
+          dbInstance = ev.target.result;
+          resolve(dbInstance);
+        };
+        req.onerror = function () {
+          resolve(null);
+        };
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  function idbGet(key) {
+    return openVaultDB().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(DB_STORE, 'readonly');
+          var req = tx.objectStore(DB_STORE).get(key);
+          req.onsuccess = function () { resolve(req.result || null); };
+          req.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    });
+  }
+
+  function idbPut(key, val) {
+    return openVaultDB().then(function (db) {
+      if (!db) return { ok: false, err: 'IndexedDB 不可用' };
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put(val, key);
+          tx.oncomplete = function () { resolve({ ok: true }); };
+          tx.onerror = function (e) {
+            resolve({ ok: false, err: String((e && e.target && e.target.error) || '数据库写入失败') });
+          };
+        } catch (err) {
+          resolve({ ok: false, err: String(err) });
+        }
+      });
+    });
+  }
+
+  async function initVaultStorage() {
+    var fromIdb = await idbGet('items_v1');
+    var fromLs = null;
     try {
       var raw = localStorage.getItem('iot_vault_v1');
       if (raw) {
-        var arr = JSON.parse(raw);
-        if (Array.isArray(arr)) return arr;
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) fromLs = parsed;
       }
     } catch (e) {}
-    return [];
+
+    if (Array.isArray(fromIdb) && fromIdb.length) {
+      vaultMemoryCache = fromIdb;
+      storageDiag.engine = 'IndexedDB 大容量引擎';
+      /* 若旧 localStorage 还残留大体积备份，合并缺失项后释放 localStorage 5MB 额度 */
+      if (fromLs && fromLs.length) {
+        var idMap = {};
+        vaultMemoryCache.forEach(function (it) { if (it && it.id) idMap[it.id] = true; });
+        var merged = false;
+        fromLs.forEach(function (it) {
+          if (it && it.id && !idMap[it.id]) {
+            vaultMemoryCache.push(it);
+            merged = true;
+          }
+        });
+        if (merged) await idbPut('items_v1', vaultMemoryCache);
+        try {
+          localStorage.removeItem('iot_vault_v1');
+          localStorage.removeItem('iot_vault_backup_auto');
+          storageDiag.migratedFromLS = true;
+        } catch (e) {}
+      }
+    } else if (fromLs && fromLs.length) {
+      vaultMemoryCache = fromLs;
+      var migRes = await idbPut('items_v1', vaultMemoryCache);
+      if (migRes.ok) {
+        storageDiag.engine = 'IndexedDB 大容量引擎（已自动从旧5MB库无损迁移）';
+        storageDiag.migratedFromLS = true;
+        try {
+          localStorage.removeItem('iot_vault_v1');
+          localStorage.removeItem('iot_vault_backup_auto');
+        } catch (e) {}
+      } else {
+        storageDiag.engine = 'localStorage 降级存储';
+      }
+    } else {
+      vaultMemoryCache = [];
+      var db = await openVaultDB();
+      storageDiag.engine = db ? 'IndexedDB 大容量引擎' : 'localStorage 降级存储';
+    }
   }
 
-  function saveVault(items) {
+  function loadVault() {
+    return vaultMemoryCache.slice();
+  }
+
+  async function saveVaultAsync(items) {
     if (!Array.isArray(items)) return false;
-    try {
-      var oldRaw = localStorage.getItem('iot_vault_v1');
-      if (oldRaw) {
-        var oldArr = JSON.parse(oldRaw);
-        if (Array.isArray(oldArr) && oldArr.length >= 4 && items.length < oldArr.length * 0.5) {
-          localStorage.setItem('iot_vault_backup_auto', oldRaw);
-        }
-      }
-      localStorage.setItem('iot_vault_v1', JSON.stringify(items));
+
+    /* 骤减自动备份保护 */
+    if (vaultMemoryCache.length >= 4 && items.length < vaultMemoryCache.length * 0.5) {
+      await idbPut('items_backup_auto', vaultMemoryCache.slice());
+    }
+
+    var res = await idbPut('items_v1', items);
+    if (res.ok) {
+      vaultMemoryCache = items.slice();
+      storageDiag.lastWriteOk = true;
+      storageDiag.lastWriteTime = (new Date()).toLocaleTimeString();
+      storageDiag.lastError = '';
       return true;
-    } catch (e) {
-      console.warn('[InkOfTime] saveVault error:', e);
+    }
+
+    /* 若特殊环境无 IndexedDB，降级尝试 localStorage 并校验异常 */
+    try {
+      localStorage.setItem('iot_vault_v1', JSON.stringify(items));
+      vaultMemoryCache = items.slice();
+      storageDiag.lastWriteOk = true;
+      storageDiag.lastWriteTime = (new Date()).toLocaleTimeString();
+      return true;
+    } catch (lsErr) {
+      storageDiag.lastWriteOk = false;
+      storageDiag.lastError = String(res.err || lsErr || '存储空间已满');
+      console.warn('[InkOfTime] saveVaultAsync failed:', storageDiag.lastError);
+      toast('保存失败：存储异常 (' + storageDiag.lastError.slice(0, 32) + ')', 3800);
       return false;
     }
+  }
+
+  /* 兼容同步调用入口（内部自动落盘并校验） */
+  function saveVault(items) {
+    if (!Array.isArray(items)) return false;
+    vaultMemoryCache = items.slice();
+    saveVaultAsync(items);
+    return true;
+  }
+
+  function getStorageDiag() {
+    var approxBytes = 0;
+    try { approxBytes = JSON.stringify(vaultMemoryCache).length; } catch (e) {}
+    return {
+      engine: storageDiag.engine,
+      count: vaultMemoryCache.length,
+      sizeMB: (approxBytes / (1024 * 1024)).toFixed(2),
+      lastWriteOk: storageDiag.lastWriteOk,
+      lastWriteTime: storageDiag.lastWriteTime || '尚无新写入',
+      lastError: storageDiag.lastError
+    };
   }
 
   function getChatId() {
@@ -412,7 +565,7 @@
       '</div>' +
       '<div class="inline-drawer-content" style="padding:8px 0;display:flex;flex-direction:column;gap:8px;">' +
         '<div id="iot-ext-open-ws" class="menu_button" style="text-align:center;padding:8px;">打开「时光之墨」主馆面板</div>' +
-        '<div id="iot-ext-open-tools" class="menu_button" style="text-align:center;padding:8px;">打开「笔刷试写与云端字库」</div>' +
+        '<div id="iot-ext-open-tools" class="menu_button" style="text-align:center;padding:8px;">打开「笔刷工坊与 20 款名家字库」</div>' +
         '<label class="checkbox_label" style="display:flex;align-items:center;gap:8px;">' +
           '<input type="checkbox" id="iot-ext-show-fab" ' + (settings.showFab ? 'checked' : '') + '/>' +
           '<span>显示屏幕悬浮球</span>' +
@@ -465,6 +618,8 @@
     saveSettings: saveSettings,
     loadVault: loadVault,
     saveVault: saveVault,
+    saveVaultAsync: saveVaultAsync,
+    getStorageDiag: getStorageDiag,
     applyTheme: applyTheme,
     resetFabPos: resetFabPos,
     renderFabIcon: renderFabIcon,
@@ -484,6 +639,7 @@
 
     try {
       loadSettings();
+      await initVaultStorage();
       mountRootAndFab();
       applyTheme(settings.theme);
       mountWandMenu();
@@ -503,7 +659,7 @@
         mountExtensionSettings();
       }, 1500);
 
-      console.log('[InkOfTime] v' + VERSION + ' ready.');
+      console.log('[InkOfTime] v' + VERSION + ' ready with IndexedDB.');
     } catch (err) {
       console.warn('[InkOfTime] init error:', err);
     }
