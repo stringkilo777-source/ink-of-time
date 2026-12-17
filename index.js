@@ -3,21 +3,21 @@
 
   var PLUGIN_ID = 'ink-of-time';
   var LEGACY_ID = 'st-graffiti';
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var AUTHOR = 'stringkilo777';
   var FAB_SIZE = 46;
   var FAB_HIDE = 16;
-  var SNAP_ZONE = 14; /* 极窄边缘吸附，只有拖到最边上才半隐收纳 */
+  var SNAP_ZONE = 14;
 
   var THEMES = [
-    { id: 'dark-mocha',    name: '夜 · 摩卡豆沙', bg: '#25201e', fg: '#c89693' },
-    { id: 'dark-sakura',   name: '夜 · 暗樱墨染', bg: '#211c24', fg: '#ff859d' },
-    { id: 'dark-jade',     name: '夜 · 青黛红月', bg: '#15272b', fg: '#d65d66' },
-    { id: 'dark-cinnabar', name: '夜 · 玄青朱砂', bg: '#201e1e', fg: '#db5e3e' },
-    { id: 'light-paper',   name: '日 · 宣纸桃墨', bg: '#f3ede4', fg: '#a84656' },
-    { id: 'light-cloud',   name: '日 · 桃粉云白', bg: '#fcf3f6', fg: '#d96b86' },
-    { id: 'light-apricot', name: '日 · 赭樱奶杏', bg: '#f4eee9', fg: '#8f5d60' },
-    { id: 'st-native',     name: '随 · 酒馆原生', bg: '#28282e', fg: '#c89693' }
+    { id: 'dark-mocha',    name: '夜 · 摩卡豆沙', bg: '#25201e', fg: '#c89693', filter: 'hue-rotate(14deg) saturate(0.62) brightness(0.95)' },
+    { id: 'dark-sakura',   name: '夜 · 暗樱墨染', bg: '#211c24', fg: '#ff859d', filter: 'none' },
+    { id: 'dark-jade',     name: '夜 · 青黛红月', bg: '#15272b', fg: '#d65d66', filter: 'hue-rotate(6deg) saturate(0.86)' },
+    { id: 'dark-cinnabar', name: '夜 · 玄青朱砂', bg: '#201e1e', fg: '#db5e3e', filter: 'hue-rotate(24deg) saturate(1.15)' },
+    { id: 'light-paper',   name: '日 · 宣纸桃墨', bg: '#f3ede4', fg: '#a84656', filter: 'hue-rotate(2deg) saturate(0.82)' },
+    { id: 'light-cloud',   name: '日 · 桃粉云白', bg: '#fcf3f6', fg: '#d96b86', filter: 'saturate(0.92)' },
+    { id: 'light-apricot', name: '日 · 赭樱奶杏', bg: '#f4eee9', fg: '#8f5d60', filter: 'hue-rotate(10deg) saturate(0.52) brightness(0.92)' },
+    { id: 'st-native',     name: '随 · 酒馆原生', bg: '#28282e', fg: '#c89693', filter: 'hue-rotate(12deg) saturate(0.75)' }
   ];
 
   var DEFAULT_SETTINGS = {
@@ -28,10 +28,13 @@
     fabLeft: null,
     fabTop: null,
     customFabUrl: '',
-    autoStraighten: true
+    autoStraighten: true,
+    captureFullMes: false, /* 开关：false=仅截取正文手账区，true=包含头像与楼层顶栏 */
+    iconFollowTheme: false, /* 开关：false=100%保持原图黑粉不偏色，true=原图智能跟随主题色相 */
+    gameIconUrls: {}
   };
 
-  /* 线性 UI SVG 图标库 */
+  /* 精致线性 SVG 图标库（同时提供玩伴页未传原图时的优雅细线徽章兜底） */
   var SVG_PATHS = {
     nib: '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/>',
     cursor: '<path d="M4 4l7.07 17 2.51-7.39L21 11.07z"/>',
@@ -59,50 +62,114 @@
     check: '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
-    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    type: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
+    sticker: '<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M14 3v4a2 2 0 0 0 2 2h4"/><circle cx="10" cy="13" r="1"/><circle cx="14" cy="13" r="1"/><path d="M9.5 16c.8.7 1.6 1 2.5 1s1.7-.3 2.5-1"/>',
+    /* 玩伴六模块优雅细线徽章（未上传原图时的清爽占位） */
+    g_pictionary: '<rect x="2" y="8" width="20" height="12" rx="4"/><path d="M6 14h4M8 12v4"/><circle cx="15.5" cy="13" r="1" fill="currentColor"/><circle cx="17.5" cy="15" r="1" fill="currentColor"/><path d="m14 3-4 5"/>',
+    g_cojournal: '<path d="M2 4h7a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/><path d="M16 9h3M6 9h3"/>',
+    g_secret: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.2"/>',
+    g_bubble: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><path d="M12 13.5s-2.5-1.6-2.5-3.2a1.4 1.4 0 0 1 2.5-.8 1.4 1.4 0 0 1 2.5.8c0 1.6-2.5 3.2-2.5 3.2z"/>',
+    g_moment: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+    g_fortune: '<circle cx="12" cy="10" r="7"/><path d="M7 20h10"/><path d="M9 17l-1 3M15 17l1 3"/><path d="m12 6 .8 2.2L15 9l-2.2.8L12 12l-.8-2.2L9 9l2.2-.8z"/>'
   };
 
-  /* 1:1 复刻图6像素风图标（主色绑定 var(--iot-accent)，换任何皮肤自动变对应色系！） */
-  var PIXEL_ART = {
-    pictionary:
-      '<rect x="7" y="13" width="12" height="7" rx="1" fill="var(--iot-accent)" stroke="#181417" stroke-width="1.4"/>' +
-      '<rect x="6" y="18" width="4" height="4" fill="var(--iot-accent)" stroke="#181417" stroke-width="1.2"/>' +
-      '<rect x="16" y="18" width="4" height="4" fill="var(--iot-accent)" stroke="#181417" stroke-width="1.2"/>' +
-      '<path d="M9 16h2M10 15v2M15 16h1M17 15h1" stroke="#181417" stroke-width="1.4"/>' +
-      '<path d="M4 5l10 10M18 4L5 17" stroke="var(--iot-accent)" stroke-width="2.6" stroke-linecap="square"/>' +
-      '<circle cx="19" cy="9" r="3.2" fill="#fff" stroke="#181417" stroke-width="1.2"/>' +
-      '<path d="M5 3v2M4 4h2" stroke="#fff" stroke-width="1.2"/>',
-    cojournal:
-      '<rect x="3" y="5" width="18" height="14" rx="1" fill="#fff" stroke="#181417" stroke-width="1.5"/>' +
-      '<line x1="12" y1="5" x2="12" y2="19" stroke="#181417" stroke-width="1.4"/>' +
-      '<rect x="14" y="5" width="2.5" height="7" fill="var(--iot-accent)"/>' +
-      '<path d="M5 13l4-4 1.5 1.5-4 4H5z" fill="var(--iot-accent)" stroke="#181417" stroke-width="1"/>' +
-      '<circle cx="16.5" cy="14.8" r="1.6" fill="var(--iot-accent)"/>' +
-      '<circle cx="15" cy="12.5" r=".8" fill="var(--iot-accent)"/><circle cx="18" cy="12.5" r=".8" fill="var(--iot-accent)"/>' +
-      '<path d="M20 3v2M19 4h2" stroke="var(--iot-accent)" stroke-width="1.2"/>',
-    secret:
-      '<rect x="5" y="3" width="12" height="18" rx="1" fill="var(--iot-accent)" stroke="#181417" stroke-width="1.5"/>' +
-      '<line x1="7.5" y1="3" x2="7.5" y2="21" stroke="#181417" stroke-width="1.2"/>' +
-      '<rect x="9.5" y="6" width="5" height="2.5" fill="#fff" stroke="#181417" stroke-width="1"/>' +
-      '<rect x="14" y="11" width="4" height="3.5" fill="#8c7b80" stroke="#181417" stroke-width="1.2"/>' +
-      '<circle cx="20" cy="11" r="2" fill="none" stroke="#ccc" stroke-width="1.4"/>' +
-      '<path d="M19 13l-1.5 3.5h2" stroke="#ccc" stroke-width="1.4"/>',
-    bubble:
-      '<path d="M4 6h16v10H10l-3.5 3.5V16H4z" fill="var(--iot-accent)" stroke="#181417" stroke-width="1.5"/>' +
-      '<rect x="5.5" y="7.5" width="13" height="7" fill="#fff" opacity=".88"/>' +
-      '<path d="M7 9v4h2M10.5 9h2v4h-2zM14 9l1 4 1-4M17.5 9v4h1.5" stroke="#181417" stroke-width="1.3" fill="none"/>' +
-      '<path d="M19 3v2M18 4h2M5 19v2M4 20h2" stroke="var(--iot-accent)" stroke-width="1.2"/>',
-    moment:
-      '<path d="M12 20s-7-4.4-7-9.5A4.2 4.2 0 0 1 9.5 6c1.4 0 2.5.8 2.5 1.8 0-1 1.1-1.8 2.5-1.8A4.2 4.2 0 0 1 19 10.5C19 15.6 12 20 12 20z" fill="var(--iot-accent)" stroke="#181417" stroke-width="1.5"/>' +
-      '<circle cx="12" cy="5" r="2" fill="#999" stroke="#181417" stroke-width="1.2"/>' +
-      '<path d="M9 12h6M10.5 14.5h3" stroke="#181417" stroke-width="1.3"/>' +
-      '<path d="M19 5v2M18 6h2" stroke="#fff" stroke-width="1.2"/>',
-    fortune:
-      '<circle cx="12" cy="11.5" r="6.5" fill="var(--iot-accent)" stroke="#181417" stroke-width="1.5"/>' +
-      '<circle cx="9.8" cy="9.2" r="2" fill="#fff" opacity=".65"/>' +
-      '<path d="M7 18h10l1.5 2.5h-13z" fill="#7a6f73" stroke="#181417" stroke-width="1.4"/>' +
-      '<circle cx="12" cy="11.5" r="9.2" fill="none" stroke="var(--iot-accent)" stroke-width="1" stroke-dasharray="2 3"/>' +
-      '<path d="M4 8l1.5 1.5M19 6v2M18 7h2" stroke="#fff" stroke-width="1.3"/>'
+  /* =========================================================
+     IndexedDB 独立资产仓库（存背景大图、贴纸、游戏原图、无截断楼层快照）
+     完全不占酒馆聊天记录体积，也不爆 localStorage 5MB 限制
+     ========================================================= */
+  var memFallback = {};
+  var dbPromise = null;
+
+  function openAssetDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve) {
+      try {
+        if (typeof indexedDB === 'undefined') { resolve(null); return; }
+        var req = indexedDB.open('InkOfTime_Assets_v1', 1);
+        req.onupgradeneeded = function (ev) {
+          var db = ev.target.result;
+          if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+        };
+        req.onsuccess = function (ev) { resolve(ev.target.result); };
+        req.onerror = function () { resolve(null); };
+      } catch (e) {
+        resolve(null);
+      }
+    });
+    return dbPromise;
+  }
+
+  var assetDB = {
+    set: function (key, val) {
+      memFallback[key] = val;
+      return openAssetDB().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction('kv', 'readwrite');
+            tx.objectStore('kv').put(val, key);
+            tx.oncomplete = function () { resolve(true); };
+            tx.onerror = function () { resolve(false); };
+          } catch (e) { resolve(false); }
+        });
+      });
+    },
+    get: function (key) {
+      return openAssetDB().then(function (db) {
+        if (!db) return memFallback[key] || null;
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction('kv', 'readonly');
+            var req = tx.objectStore('kv').get(key);
+            req.onsuccess = function () { resolve(req.result !== undefined ? req.result : (memFallback[key] || null)); };
+            req.onerror = function () { resolve(memFallback[key] || null); };
+          } catch (e) { resolve(memFallback[key] || null); }
+        });
+      });
+    },
+    del: function (key) {
+      delete memFallback[key];
+      return openAssetDB().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction('kv', 'readwrite');
+            tx.objectStore('kv').delete(key);
+            tx.oncomplete = function () { resolve(true); };
+            tx.onerror = function () { resolve(false); };
+          } catch (e) { resolve(false); }
+        });
+      });
+    },
+    listPrefix: function (prefix) {
+      return openAssetDB().then(function (db) {
+        if (!db) {
+          return Object.keys(memFallback)
+            .filter(function (k) { return k.indexOf(prefix) === 0; })
+            .map(function (k) { return { key: k, val: memFallback[k] }; });
+        }
+        return new Promise(function (resolve) {
+          var out = [];
+          try {
+            var tx = db.transaction('kv', 'readonly');
+            var curReq = tx.objectStore('kv').openCursor();
+            curReq.onsuccess = function (ev) {
+              var cursor = ev.target.result;
+              if (cursor) {
+                if (String(cursor.key).indexOf(prefix) === 0) {
+                  out.push({ key: String(cursor.key), val: cursor.value });
+                }
+                cursor.continue();
+              } else {
+                resolve(out);
+              }
+            };
+            curReq.onerror = function () { resolve(out); };
+          } catch (e) { resolve(out); }
+        });
+      });
+    }
   };
 
   var detectedBasePath = (function () {
@@ -141,13 +208,6 @@
       body + '</svg>';
   }
 
-  function pixelSvg(name, size) {
-    var s = size || 44;
-    var body = PIXEL_ART[name] || PIXEL_ART.fortune;
-    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" shape-rendering="geometricPrecision">' +
-      body + '</svg>';
-  }
-
   function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
   }
@@ -164,8 +224,10 @@
       if (raw) fromLocal = JSON.parse(raw) || {};
     } catch (e) {}
     settings = Object.assign({}, DEFAULT_SETTINGS, fromExt, fromLocal);
-    /* 自动将旧版灵堂灰 dark-gold 升级为精修版摩卡豆沙 dark-mocha */
     if (settings.theme === 'dark-gold') settings.theme = 'dark-mocha';
+    if (!settings.gameIconUrls || typeof settings.gameIconUrls !== 'object') {
+      settings.gameIconUrls = {};
+    }
   }
 
   function saveSettings() {
@@ -235,6 +297,12 @@
       }
     } catch (e) {}
     return '自由手札';
+  }
+
+  function getIconFilterCss() {
+    if (!settings.iconFollowTheme) return 'none';
+    var found = THEMES.find(function (t) { return t.id === settings.theme; });
+    return (found && found.filter) ? found.filter : 'none';
   }
 
   var toastTimer = null;
@@ -325,8 +393,8 @@
       '<div id="iot-fab" title="时光之墨"></div>' +
       '<div id="iot-quick-menu">' +
         '<button type="button" class="iot-q-btn" data-iot-q="draw">' + svg('pen', 16) + '<span>楼层涂鸦</span></button>' +
-        '<button type="button" class="iot-q-btn" data-iot-q="studio">' + svg('edit', 16) + '<span>空白手账台</span></button>' +
-        '<button type="button" class="iot-q-btn" data-iot-q="pick">' + svg('bookmark', 16) + '<span>点选藏楼</span></button>' +
+        '<button type="button" class="iot-q-btn" data-iot-q="collect">' + svg('bookmark', 16) + '<span>收藏楼层</span></button>' +
+        '<button type="button" class="iot-q-btn" data-iot-q="studio">' + svg('edit', 16) + '<span>手账画布台</span></button>' +
         '<button type="button" class="iot-q-btn" data-iot-q="vault">' + svg('book', 16) + '<span>时光主馆</span></button>' +
       '</div>';
 
@@ -377,7 +445,6 @@
       if (!dragged) return;
       var curL = parseFloat(fab.style.left) || 0;
       var curT = parseFloat(fab.style.top) || 0;
-      /* 只有真正贴近屏幕边缘 14px 以内才自动半隐 */
       if (settings.fabSnap) {
         if (curL <= SNAP_ZONE) {
           curL = -FAB_HIDE;
@@ -408,8 +475,8 @@
         toggleQuickMenu(false);
         var act = qBtn.getAttribute('data-iot-q');
         if (act === 'draw' && window.IOT.brush) window.IOT.brush.enterDraw();
+        else if (act === 'collect' && window.IOT.vault) window.IOT.vault.openFloorCollector();
         else if (act === 'studio' && window.IOT.studio) window.IOT.studio.openStudio();
-        else if (act === 'pick' && window.IOT.brush) window.IOT.brush.startFloorPickMode();
         else if (act === 'vault' && window.IOT.vault) window.IOT.vault.open('clips');
         return;
       }
@@ -451,7 +518,7 @@
       '</div>' +
       '<div class="inline-drawer-content" style="padding:8px 0;display:flex;flex-direction:column;gap:8px;">' +
         '<div id="iot-ext-open-ws" class="menu_button" style="text-align:center;padding:8px;">打开「时光之墨」主馆面板</div>' +
-        '<div id="iot-ext-open-st" class="menu_button" style="text-align:center;padding:8px;">打开「空白手账与笔记台」</div>' +
+        '<div id="iot-ext-open-st" class="menu_button" style="text-align:center;padding:8px;">打开「自由手账画布台」</div>' +
         '<label class="checkbox_label" style="display:flex;align-items:center;gap:8px;">' +
           '<input type="checkbox" id="iot-ext-show-fab" ' + (settings.showFab ? 'checked' : '') + '/>' +
           '<span>显示屏幕悬浮球</span>' +
@@ -493,12 +560,13 @@
     AUTHOR: AUTHOR,
     MAX_FLOORS: 10,
     THEMES: THEMES,
+    db: assetDB,
     get settings() { return settings; },
     getCtx: getCtx,
     getChatId: getChatId,
     getCharName: getCharName,
+    getIconFilterCss: getIconFilterCss,
     svg: svg,
-    pixelSvg: pixelSvg,
     clamp: clamp,
     toast: toast,
     saveSettings: saveSettings,
@@ -541,7 +609,7 @@
         mountExtensionSettings();
       }, 1500);
 
-      console.log('[InkOfTime] v' + VERSION + ' ready.');
+      console.log('[InkOfTime] v' + VERSION + ' initialized.');
     } catch (err) {
       console.warn('[InkOfTime] init error:', err);
     }
