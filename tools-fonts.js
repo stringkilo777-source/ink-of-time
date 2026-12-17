@@ -5,175 +5,104 @@
   if (!IOT) return;
 
   /* =========================================================
-     1. 《画世界》级 6 大写字笔刷预设 & 程序化无缝纸墨肌理掩膜生成器
+     1. 真·《画世界》增量笔尖印章预设（彻底解决哥特破洞/水彩黑边/枯笔百叶窗/蜡笔网格）
+     stampKind:
+       - 'round'   : 秀丽圆头尖锋钢笔
+       - 'charcoal': 实心笔腹 + 随机旋转石膏砂砾边缘（图三「落」字质感）
+       - 'flat'    : 35° 斜扁椭圆笔尖扫掠（拐急弯零破洞，天然横细竖粗）
+       - 'water'   : 柔边径向羽化洇墨（无生硬外框线，自然毛笔水韵）
+       - 'bristle' : 随运笔切线方向实时旋转的多股毛笔毫尖（顺势飞白分叉）
+       - 'pastel'  : 每枚笔尖随机角度散射粉蜡颗粒（零规律纱窗格）
      ========================================================= */
   var BUILTIN_BRUSHES = [
     {
       id: 'charcoal',
       name: '碳笔 · 飞白',
-      desc: '实心笔腹 + 高对比石膏细砂咬边，写出宣纸炭笔毛边尖锋',
-      nib: 'taper',
-      size: 5.2,
+      stampKind: 'charcoal',
+      size: 6.5,
       opacity: 0.96,
-      streamline: 0.44,
+      streamline: 0.45,
       taper: true,
-      grain: 'plaster',
-      grainScale: 0.35,
       grainDepth: 0.72,
-      wetEdge: false
+      spacing: 0.14,
+      angle: 35
     },
     {
       id: 'fountain',
       name: '钢笔 · 秀丽',
-      desc: '净边圆润无颗粒 + 灵动顿笔出锋，适合精致小字眉批',
-      nib: 'taper',
-      size: 3.6,
+      stampKind: 'round',
+      size: 4.2,
       opacity: 1.0,
       streamline: 0.48,
       taper: true,
-      grain: 'none',
-      grainScale: 0.4,
       grainDepth: 0,
-      wetEdge: false
+      spacing: 0.11,
+      angle: 0
     },
     {
       id: 'watercolor',
       name: '水彩 · 墨韵',
-      desc: '柔润宣纸洇墨 + 微深水渍晕边，像毛笔一样写出浓淡墨意',
-      nib: 'taper',
-      size: 7.5,
-      opacity: 0.82,
-      streamline: 0.50,
+      stampKind: 'water',
+      size: 9.5,
+      opacity: 0.78,
+      streamline: 0.52,
       taper: true,
-      grain: 'inkwash',
-      grainScale: 0.55,
-      grainDepth: 0.46,
-      wetEdge: true
+      grainDepth: 0.45,
+      spacing: 0.13,
+      angle: 0
     },
     {
       id: 'calligraphy',
       name: '扁尖 · 哥特',
-      desc: '35° 斜裁扁平钢笔尖，天然横细竖粗，中英文皆有印刷格调',
-      nib: 'flat',
-      angle: 35,
-      size: 6.5,
-      opacity: 0.96,
-      streamline: 0.46,
-      taper: true,
-      grain: 'plaster',
-      grainScale: 0.3,
-      grainDepth: 0.25,
-      wetEdge: false
+      stampKind: 'flat',
+      size: 8.5,
+      opacity: 0.98,
+      streamline: 0.48,
+      taper: false,
+      grainDepth: 0.15,
+      spacing: 0.08,
+      angle: 35
     },
     {
       id: 'bristle',
       name: '毛刷 · 枯笔',
-      desc: '平行枯木丝纹飞白，快速撇捺自带毛笔分叉呼吸感',
-      nib: 'taper',
-      size: 8.5,
-      opacity: 0.92,
-      streamline: 0.42,
+      stampKind: 'bristle',
+      size: 10.0,
+      opacity: 0.94,
+      streamline: 0.44,
       taper: true,
-      grain: 'bark',
-      grainScale: 0.45,
-      grainDepth: 0.78,
-      wetEdge: false
+      grainDepth: 0.76,
+      spacing: 0.10,
+      angle: 0
     },
     {
       id: 'crayon',
-      name: '蜡笔 · 粗陶',
-      desc: '重度麻布砂砾留白肌理，手账涂鸦圈重点超有温度',
-      nib: 'taper',
-      size: 9.0,
-      opacity: 0.90,
-      streamline: 0.35,
-      taper: false,
-      grain: 'linen',
-      grainScale: 0.45,
-      grainDepth: 0.84,
-      wetEdge: false
+      name: '粉蜡 · 柔砂',
+      stampKind: 'pastel',
+      size: 10.5,
+      opacity: 0.92,
+      streamline: 0.36,
+      taper: true,
+      grainDepth: 0.82,
+      spacing: 0.16,
+      angle: 0
     }
   ];
 
-  var GRAINS = [
-    { id: 'none',    name: '净边无纹理' },
-    { id: 'plaster', name: '石膏细砂（写字毛边首选）' },
-    { id: 'inkwash', name: '宣纸水墨（柔润洇纸）' },
-    { id: 'bark',    name: '枯木丝纹（毛笔飞白）' },
-    { id: 'linen',   name: '粗纹麻布（手账蜡笔）' },
-    { id: 'stardust',name: '碎金星砂（高光点缀）' }
+  var STAMP_TYPES = [
+    { id: 'charcoal', name: '炭砂毛边尖（写字飞白首选）' },
+    { id: 'round',    name: '秀丽净边圆尖（日常小字勾线）' },
+    { id: 'flat',     name: '斜裁扁平钢笔尖（横细竖粗哥特体）' },
+    { id: 'water',    name: '柔润水墨毫尖（宣纸毛笔洇染）' },
+    { id: 'bristle',  name: '多股顺势枯毫（随笔势分叉飞白）' },
+    { id: 'pastel',   name: '散射粉蜡颗粒（柔和沙砾涂鸦）' }
   ];
 
   var customBrushes = [];
-  var grainTileCache = {};
-
-  function prng(seed) {
-    var s = (seed >>> 0) || 12345;
-    return function () {
-      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
-  }
-
-  /* 生成 96x96 高对比无缝 Alpha 擦除掩膜瓦片（通过 destination-out 咬出真实纸纹毛边） */
-  function getGrainTile(grainId) {
-    if (!grainId || grainId === 'none') return null;
-    if (grainTileCache[grainId]) return grainTileCache[grainId];
-
-    var size = 96;
-    var c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    var ctx = c.getContext('2d');
-    var img = ctx.createImageData(size, size);
-    var d = img.data;
-    var rnd = prng(grainId.charCodeAt(0) * 9973 + grainId.length * 313);
-
-    for (var y = 0; y < size; y++) {
-      for (var x = 0; x < size; x++) {
-        var idx = (y * size + x) * 4;
-        var holeAlpha = 0;
-
-        if (grainId === 'plaster') {
-          /* 高对比石膏砂砾：模拟缩放20% + 对比度100的锐利细砂 */
-          var n = rnd();
-          var wave = Math.sin(x * 0.42) * Math.cos(y * 0.42) * 0.22;
-          holeAlpha = (n + wave > 0.56) ? Math.min(255, Math.round((n - 0.35) * 380)) : 0;
-        } else if (grainId === 'inkwash') {
-          /* 宣纸纤维云雾纹理 */
-          var fiber = (Math.sin(x * 0.13 + y * 0.08) + Math.cos(y * 0.16 - x * 0.09)) * 0.25 + 0.5;
-          var fine = rnd() * 0.35;
-          holeAlpha = (fiber + fine > 0.58) ? Math.round((fiber + fine - 0.52) * 260) : 0;
-        } else if (grainId === 'bark') {
-          /* 枯笔毛刷平行丝状飞白 */
-          var streak = Math.sin((x + y * 0.35) * 1.15) * 0.5 + 0.5;
-          var jitter = rnd() * 0.45;
-          holeAlpha = (streak * 0.7 + jitter > 0.62) ? 235 : 0;
-        } else if (grainId === 'linen') {
-          /* 亚麻十字编织纹理 */
-          var wx = Math.abs(Math.sin(x * 0.65));
-          var wy = Math.abs(Math.sin(y * 0.65));
-          var weave = (wx * wy);
-          holeAlpha = (weave < 0.35 || rnd() > 0.72) ? Math.round(180 + rnd() * 75) : 0;
-        } else if (grainId === 'stardust') {
-          /* 星砂镂空 */
-          holeAlpha = rnd() > 0.64 ? Math.round(160 + rnd() * 95) : 0;
-        }
-
-        d[idx] = 0;
-        d[idx + 1] = 0;
-        d[idx + 2] = 0;
-        d[idx + 3] = holeAlpha;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    grainTileCache[grainId] = c;
-    return c;
-  }
 
   function loadCustomBrushes() {
     try {
-      var raw = localStorage.getItem('iot_custom_brushes_v1');
+      var raw = localStorage.getItem('iot_custom_brushes_v2');
       if (raw) {
         var arr = JSON.parse(raw);
         if (Array.isArray(arr)) customBrushes = arr;
@@ -183,7 +112,7 @@
 
   function saveCustomBrushes() {
     try {
-      localStorage.setItem('iot_custom_brushes_v1', JSON.stringify(customBrushes));
+      localStorage.setItem('iot_custom_brushes_v2', JSON.stringify(customBrushes));
     } catch (e) {}
   }
 
@@ -197,67 +126,183 @@
   }
 
   /* =========================================================
-     2. 云端字库懒人解析舱（支持 @import / .css / .ttf / .woff2 / .otf 直链）
+     2. 内置 20 款 Zeoseven 名家字库 + 自动抓取 result.css 提取真实 @font-face 注册名
+     （避开三大字体雷区：①绝不手猜下划线；②独立 <style> 单引号 + !important 穿透全局；③锁 400 清瘦字重防安卓伪粗体糊边）
      ========================================================= */
-  var BUILTIN_FONTS = [
-    { id: 'inherit', name: '跟随酒馆默认', family: 'inherit' },
-    { id: 'song',    name: '古典屏显宋体', family: '"Songti SC", "Noto Serif SC", STSong, Georgia, serif' },
-    { id: 'kai',     name: '温润书卷楷体', family: '"Kaiti SC", Kaiti, STKaiti, "AR PL UKai CN", serif' },
-    { id: 'mono',    name: '打字机手札体', family: '"Courier New", Consolas, monospace' }
+  var BUILTIN_ZEO_FONTS = [
+    { id: 'zeo_256',  code: '256',  name: '汇文明朝',       url: 'https://fontsapi.zeoseven.com/256/main/result.css',  mincho: true },
+    { id: 'zeo_272',  code: '272',  name: '初夏明朝',       url: 'https://fontsapi.zeoseven.com/272/main/result.css',  mincho: true },
+    { id: 'zeo_309',  code: '309',  name: '京华老宋',       url: 'https://fontsapi.zeoseven.com/309/main/result.css',  mincho: true },
+    { id: 'zeo_22',   code: '22',   name: '霞鹜新致宋',     url: 'https://fontsapi.zeoseven.com/22/main/result.css',   mincho: true },
+    { id: 'zeo_583',  code: '583',  name: '仲春仿宋',       url: 'https://fontsapi.zeoseven.com/583/main/result.css',  mincho: true },
+    { id: 'zeo_292',  code: '292',  name: '霞鹜文楷',       url: 'https://fontsapi.zeoseven.com/292/main/result.css',  mincho: false },
+    { id: 'zeo_2432', code: '2432', name: '馆阁楷',         url: 'https://fontsapi.zeoseven.com/2432/main/result.css', mincho: false },
+    { id: 'zeo_2434', code: '2434', name: '馆阁楷C',        url: 'https://fontsapi.zeoseven.com/2434/main/result.css', mincho: false },
+    { id: 'zeo_31',   code: '31',   name: '马善政毛笔楷书', url: 'https://fontsapi.zeoseven.com/31/main/result.css',   mincho: false },
+    { id: 'zeo_802',  code: '802',  name: '写意手书',       url: 'https://fontsapi.zeoseven.com/802/main/result.css',  mincho: false },
+    { id: 'zeo_249',  code: '249',  name: '龙藏手书',       url: 'https://fontsapi.zeoseven.com/249/main/result.css',  mincho: false },
+    { id: 'zeo_72',   code: '72',   name: '志莽行书',       url: 'https://fontsapi.zeoseven.com/72/main/result.css',   mincho: false },
+    { id: 'zeo_445',  code: '445',  name: '云峰静龙行书',   url: 'https://fontsapi.zeoseven.com/445/main/result.css',  mincho: false },
+    { id: 'zeo_82',   code: '82',   name: '流江毛草',       url: 'https://fontsapi.zeoseven.com/82/main/result.css',   mincho: false },
+    { id: 'zeo_446',  code: '446',  name: '云峰飞云体',     url: 'https://fontsapi.zeoseven.com/446/main/result.css',  mincho: false },
+    { id: 'zeo_444',  code: '444',  name: '云峰寒蝉体',     url: 'https://fontsapi.zeoseven.com/444/main/result.css',  mincho: false },
+    { id: 'zeo_970',  code: '970',  name: '玄宗体',         url: 'https://fontsapi.zeoseven.com/970/main/result.css',  mincho: false },
+    { id: 'zeo_954',  code: '954',  name: '权衡度量体',     url: 'https://fontsapi.zeoseven.com/954/main/result.css',  mincho: false },
+    { id: 'zeo_157',  code: '157',  name: '平方韶华体',     url: 'https://fontsapi.zeoseven.com/157/main/result.css',  mincho: false },
+    { id: 'zeo_2102', code: '2102', name: '油茶馓子体',     url: 'https://fontsapi.zeoseven.com/2102/main/result.css', mincho: false }
   ];
 
   var userFonts = [];
+  /* 记录从 result.css 动态探测到的真实官方注册 family 名：{ [fontId]: 'KingHwaOldSong' } */
+  var resolvedFamilyMap = {};
+  var loadingLinkMap = {};
 
   function loadUserFonts() {
     try {
-      var raw = localStorage.getItem('iot_user_fonts_v1');
+      var raw = localStorage.getItem('iot_user_fonts_v2') || localStorage.getItem('iot_user_fonts_v1');
       if (raw) {
         var arr = JSON.parse(raw);
         if (Array.isArray(arr)) userFonts = arr;
       }
     } catch (e) { userFonts = []; }
-    injectAllUserFonts();
+
+    try {
+      var cachedMap = localStorage.getItem('iot_resolved_font_families_v1');
+      if (cachedMap) resolvedFamilyMap = JSON.parse(cachedMap) || {};
+    } catch (e) { resolvedFamilyMap = {}; }
+
+    rebuildFontOverrideStyleTag();
+    /* 首屏预热最常用的 5 款经典字库（fetchpriority=low 不阻塞酒馆启动） */
+    ['zeo_256', 'zeo_292', 'zeo_309', 'zeo_802', 'zeo_72'].forEach(ensureFontLoaded);
   }
 
   function saveUserFonts() {
     try {
-      localStorage.setItem('iot_user_fonts_v1', JSON.stringify(userFonts));
+      localStorage.setItem('iot_user_fonts_v2', JSON.stringify(userFonts));
     } catch (e) {}
-    injectAllUserFonts();
+    rebuildFontOverrideStyleTag();
   }
 
-  function injectAllUserFonts() {
-    var styleId = 'iot-cloud-fonts-style';
-    var st = document.getElementById(styleId);
+  function saveResolvedMap() {
+    try {
+      localStorage.setItem('iot_resolved_font_families_v1', JSON.stringify(resolvedFamilyMap));
+    } catch (e) {}
+  }
+
+  function getAllFonts() {
+    var base = [{ id: 'inherit', name: '跟随酒馆默认', url: '', family: 'inherit', system: true }];
+    return base.concat(BUILTIN_ZEO_FONTS).concat(userFonts);
+  }
+
+  function getFontObj(fontId) {
+    var all = getAllFonts();
+    return all.find(function (f) { return f.id === fontId; }) || all[0];
+  }
+
+  /* 穿透《毛球点心铺》等全局 * { font-family: ... !important } 压制的核心独立样式表（单引号零冲突！） */
+  function rebuildFontOverrideStyleTag() {
+    var sid = 'iot-font-penetration-style';
+    var st = document.getElementById(sid);
     if (!st) {
       st = document.createElement('style');
-      st.id = styleId;
+      st.id = sid;
       document.head.appendChild(st);
     }
+
+    var faces = [];
     var rules = [];
-    var imports = [];
-    userFonts.forEach(function (f) {
-      if (!f || !f.url || !f.family) return;
-      var u = f.url.trim();
-      if (/\.css(\?.*)?$/i.test(u) || u.indexOf('fonts.googleapis.com') >= 0) {
-        imports.push("@import url('" + u.replace(/'/g, '') + "');");
-      } else {
+
+    getAllFonts().forEach(function (f) {
+      if (!f || f.id === 'inherit') return;
+      var safeId = String(f.id).replace(/[^a-zA-Z0-9_-]/g, '');
+      var url = (f.url || '').trim();
+      var isCssUrl = /\.css(\?.*)?$/i.test(url) || url.indexOf('fonts.googleapis.com') >= 0;
+
+      var realFam = resolvedFamilyMap[f.id] || f.family || '';
+      if (!isCssUrl && url) {
+        realFam = realFam || ('IOTDirect_' + safeId);
+        faces.push(
+          "@font-face { font-family: '" + realFam.replace(/'/g, '') + "'; src: url('" + url.replace(/'/g, '') + "'); font-display: swap; }"
+        );
+      }
+
+      if (realFam) {
+        var cleanFam = realFam.replace(/['"]/g, '').trim();
         rules.push(
-          "@font-face { font-family: '" + f.family.replace(/'/g, '') + "'; src: url('" + u.replace(/'/g, '') + "'); font-display: swap; }"
+          "[data-iot-font='" + safeId + "'], [data-iot-font='" + safeId + "'] * { " +
+            "font-family: '" + cleanFam + "', serif !important; " +
+            "-webkit-font-smoothing: antialiased; " +
+            "font-synthesis: none; " +
+          "}"
         );
       }
     });
-    st.textContent = imports.concat(rules).join('\n');
+
+    st.textContent = faces.concat(rules).join('\n');
+  }
+
+  /* 按需挂载 <link> 并自动 fetch 解析 result.css 内部的真实 font-family 注册名 */
+  async function ensureFontLoaded(fontId) {
+    if (!fontId || fontId === 'inherit') return '';
+    var f = getFontObj(fontId);
+    if (!f || !f.url) return f ? (f.family || '') : '';
+
+    var url = f.url.trim();
+    var isCss = /\.css(\?.*)?$/i.test(url) || url.indexOf('fonts.googleapis.com') >= 0;
+
+    if (isCss && !loadingLinkMap[url]) {
+      loadingLinkMap[url] = true;
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = url;
+      link.setAttribute('fetchpriority', 'low');
+      document.head.appendChild(link);
+    }
+
+    if (isCss && !resolvedFamilyMap[f.id]) {
+      try {
+        var resp = await fetch(url);
+        if (resp.ok) {
+          var cssTxt = await resp.text();
+          var m = cssTxt.match(/font-family\s*:\s*['"]?([^;'"}\n]+)['"]?/i);
+          if (m && m[1]) {
+            resolvedFamilyMap[f.id] = m[1].trim();
+            saveResolvedMap();
+            rebuildFontOverrideStyleTag();
+          }
+        }
+      } catch (e) {}
+    } else {
+      rebuildFontOverrideStyleTag();
+    }
+
+    return resolvedFamilyMap[f.id] || f.family || 'inherit';
+  }
+
+  function getResolvedFamilyString(fontId) {
+    if (!fontId || fontId === 'inherit') return 'inherit';
+    ensureFontLoaded(fontId);
+    var fam = resolvedFamilyMap[fontId];
+    if (fam) return "'" + fam.replace(/['"]/g, '') + "', serif";
+    var f = getFontObj(fontId);
+    if (f && f.family) return "'" + f.family.replace(/['"]/g, '') + "', serif";
+    return 'inherit';
   }
 
   function parseLazyFontInput(rawStr) {
     var s = String(rawStr || '').trim();
+    /* 支持直接填纯数字 Zeoseven 字库号（如 175、156、273、21） */
+    if (/^\d{1,6}$/.test(s)) {
+      return {
+        url: 'https://fontsapi.zeoseven.com/' + s + '/main/result.css',
+        family: '',
+        zeoCode: s
+      };
+    }
     var url = '';
     var family = '';
-
     var urlMatch = s.match(/url\(\s*['"]?([^'")\s]+)['"]?\s*\)/i) || s.match(/(https?:\/\/[^\s;'"]+)/i);
     if (urlMatch && urlMatch[1]) url = urlMatch[1].trim();
-
     var famMatch = s.match(/font-family\s*:\s*['"]?([^;'"}\n]+)['"]?/i);
     if (famMatch && famMatch[1]) {
       family = famMatch[1].split(',')[0].replace(/['"]/g, '').trim();
@@ -265,57 +310,53 @@
     return { url: url, family: family };
   }
 
-  function getAllFonts() {
-    var mapped = userFonts.map(function (f) {
-      return { id: f.id, name: f.name, family: "'" + f.family + "', sans-serif", custom: true };
-    });
-    return BUILTIN_FONTS.concat(mapped);
-  }
-
   /* =========================================================
-     3. 主馆「工具库」完整交互界面渲染（笔刷实时试写坊 + 云端字库舱）
+     3. 《画世界》风格「工具库」界面（吸顶试写板 + 笔触波形卡片 + 三段胶囊参数 + 20款字库舱）
      ========================================================= */
   var activeToolSubTab = 'brushes'; // brushes | fonts
+  var activeParamSeg = 'nib';       // nib | stroke | grain
+  var lightPadBg = false;
   var labDraftBrush = null;
 
   function escapeHtml(str) {
     return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function drawSampleWaveOnPad(canvas, brushCfg) {
-    if (!canvas || !IOT.brush) return;
+  function buildDemoWavePoints() {
+    var pts = [];
+    for (var i = 0; i <= 36; i++) {
+      var t = i / 36;
+      var x = 0.08 + t * 0.84;
+      var y = 0.52 + Math.sin(t * Math.PI * 2) * 0.22;
+      var wf = Math.sin(t * Math.PI);
+      pts.push({ x: x, y: y, w: 0.22 + wf * 0.96 });
+    }
+    return pts;
+  }
+
+  function drawStrokePreviewWave(canvas, brushCfg, strokeColor) {
+    if (!canvas || !IOT.brush || !IOT.brush.renderStrokeOnCtx) return;
     var dpr = Math.min(window.devicePixelRatio || 1.5, 2);
-    var w = Math.max(200, canvas.clientWidth || 320);
-    var h = Math.max(80, canvas.clientHeight || 92);
+    var w = Math.max(120, canvas.clientWidth || 200);
+    var h = Math.max(32, canvas.clientHeight || 36);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
 
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    var pts = [];
-    for (var i = 0; i <= 32; i++) {
-      var t = i / 32;
-      var x = 0.1 + t * 0.8;
-      var y = 0.52 + Math.sin(t * Math.PI * 2) * 0.18;
-      var wf = Math.sin(t * Math.PI);
-      pts.push({ x: x, y: y, w: 0.35 + wf * 0.95 });
-    }
-
-    var curTheme = IOT.THEMES.find(function (th) { return th.id === IOT.settings.theme; }) || IOT.THEMES[0];
     IOT.brush.renderStrokeOnCtx(ctx, canvas.width, canvas.height, {
       tool: 'pen',
-      color: ( IOT.brush.getPenColor && IOT.brush.getPenColor() ) || curTheme.fg || '#c89693',
-      size: (brushCfg.size || 5) * dpr * 1.35,
+      stampKind: brushCfg.stampKind || 'charcoal',
+      color: strokeColor || '#f2e8e6',
+      size: Math.min(canvas.height * 0.42, (brushCfg.size || 6) * dpr * 1.2),
       opacity: brushCfg.opacity,
-      nib: brushCfg.nib,
-      angle: brushCfg.angle || 35,
       taper: brushCfg.taper !== false,
-      grain: brushCfg.grain,
-      grainScale: brushCfg.grainScale,
+      angle: brushCfg.angle || 35,
       grainDepth: brushCfg.grainDepth,
-      wetEdge: brushCfg.wetEdge,
-      points: pts
+      spacing: brushCfg.spacing,
+      seed: 2026,
+      points: buildDemoWavePoints()
     });
   }
 
@@ -324,18 +365,25 @@
     var drawingSample = false;
     var pts = [];
     var lastX = 0, lastY = 0, lastT = 0, lastW = 1;
+    var strokeSeed = 1024;
 
     canvas.addEventListener('pointerdown', function (e) {
       e.preventDefault();
       drawingSample = true;
+      strokeSeed = Math.floor(Math.random() * 99999);
       var rect = canvas.getBoundingClientRect();
+      var dpr = Math.min(window.devicePixelRatio || 1.5, 2);
+      if (canvas.width !== Math.round(rect.width * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
       var nx = IOT.clamp((e.clientX - rect.left) / rect.width, 0, 1);
       var ny = IOT.clamp((e.clientY - rect.top) / rect.height, 0, 1);
       lastX = nx * canvas.width;
       lastY = ny * canvas.height;
       lastT = performance.now();
-      lastW = 0.95;
-      pts = [{ x: nx, y: ny, w: 0.95 }];
+      lastW = 0.92;
+      pts = [{ x: nx, y: ny, w: 0.92 }];
       canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     });
@@ -347,32 +395,33 @@
       var rect = canvas.getBoundingClientRect();
       var cx = IOT.clamp((e.clientX - rect.left) / rect.width, 0, 1) * canvas.width;
       var cy = IOT.clamp((e.clientY - rect.top) / rect.height, 0, 1) * canvas.height;
-      var rope = b.streamline || 0.42;
+      var rope = b.streamline || 0.44;
       var sx = lastX + (cx - lastX) * (1 - rope);
       var sy = lastY + (cy - lastY) * (1 - rope);
       var dist = Math.hypot(sx - lastX, sy - lastY);
       if (dist < 0.8) return;
       var now = performance.now();
       var spd = dist / Math.max(4, now - lastT);
-      var w = lastW * 0.62 + IOT.clamp(1.24 - spd * 0.28, 0.34, 1.24) * 0.38;
+      var w = lastW * 0.62 + IOT.clamp(1.25 - spd * 0.28, 0.30, 1.25) * 0.38;
       lastX = sx; lastY = sy; lastT = now; lastW = w;
       pts.push({ x: sx / canvas.width, y: sy / canvas.height, w: w });
 
       var ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       var dpr = canvas.width / Math.max(1, rect.width);
+      var sampleCol = lightPadBg ? '#261e1d' : ((IOT.brush.getPenColor && IOT.brush.getPenColor()) || '#f5eef0');
+
       IOT.brush.renderStrokeOnCtx(ctx, canvas.width, canvas.height, {
         tool: 'pen',
-        color: (IOT.brush.getPenColor && IOT.brush.getPenColor()) || '#f5eef0',
-        size: (b.size || 5) * dpr,
+        stampKind: b.stampKind || 'charcoal',
+        color: sampleCol,
+        size: (b.size || 6) * dpr,
         opacity: b.opacity,
-        nib: b.nib,
-        angle: b.angle || 35,
         taper: b.taper !== false,
-        grain: b.grain,
-        grainScale: b.grainScale,
+        angle: b.angle || 35,
         grainDepth: b.grainDepth,
-        wetEdge: b.wetEdge,
+        spacing: b.spacing,
+        seed: strokeSeed,
         points: pts
       });
     });
@@ -382,135 +431,203 @@
   }
 
   function renderToolsTabInto(body) {
-    if (!labDraftBrush) {
-      labDraftBrush = JSON.parse(JSON.stringify(getBrushById(IOT.settings.activeBrushId)));
+    var curActive = getBrushById(IOT.settings.activeBrushId);
+    if (!labDraftBrush || labDraftBrush.id !== curActive.id) {
+      labDraftBrush = JSON.parse(JSON.stringify(curActive));
     }
 
     var navHtml =
-      '<div style="display:flex;gap:8px;margin-bottom:12px;">' +
+      '<div style="display:flex;gap:8px;margin-bottom:10px;">' +
         '<button type="button" class="iot-pill-btn' + (activeToolSubTab === 'brushes' ? ' iot-primary' : '') + '" id="iot-tt-brushes">' +
-          IOT.svg('pen', 13) + '<span>质感笔刷试写坊</span>' +
+          IOT.svg('pen', 13) + '<span>画世界笔刷工坊</span>' +
         '</button>' +
         '<button type="button" class="iot-pill-btn' + (activeToolSubTab === 'fonts' ? ' iot-primary' : '') + '" id="iot-tt-fonts">' +
-          IOT.svg('type', 13) + '<span>云端手写字库 (' + getAllFonts().length + ')</span>' +
+          IOT.svg('type', 13) + '<span>20款名家字库舱 (' + (getAllFonts().length - 1) + ')</span>' +
         '</button>' +
       '</div>';
 
     if (activeToolSubTab === 'brushes') {
       var allB = getAllBrushes();
-      body.innerHTML = navHtml +
-        '<div class="iot-clip-card" style="margin-bottom:12px;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;">' +
-            '<span style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">当前装备：' + escapeHtml(labDraftBrush.name) + '（直接在下方棋盘格写字试手感！）</span>' +
-            '<button type="button" class="iot-pill-btn" id="iot-pad-reset" style="padding:3px 8px;font-size:11px;">重绘示例波浪</button>' +
-          '</div>' +
-          '<canvas id="iot-brush-lab-pad" class="iot-checker-pad"></canvas>' +
 
-          '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:7px;margin-top:4px;">' +
-            allB.map(function (b) {
-              var on = b.id === IOT.settings.activeBrushId;
-              return '<div class="iot-clip-card' + (on ? ' iot-selected' : '') + '" data-select-brush="' + escapeHtml(b.id) + '" style="padding:9px 10px;cursor:pointer;gap:4px;">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;">' +
-                  '<span style="font-size:12.5px;font-weight:700;color:' + (on ? 'var(--iot-accent)' : 'var(--iot-text)') + ';">' + escapeHtml(b.name) + '</span>' +
-                  (b.custom ? '<span data-del-brush="' + escapeHtml(b.id) + '" style="font-size:11px;color:#e07a7a;padding:0 4px;">✕</span>' : '') +
-                '</div>' +
-                '<div style="font-size:10.5px;color:var(--iot-text-sub);line-height:1.4;">' + escapeHtml(b.desc || '自定义调校笔刷') + '</div>' +
-              '</div>';
-            }).join('') +
+      var segContentHtml = '';
+      if (activeParamSeg === 'nib') {
+        segContentHtml =
+          '<div class="iot-field-row">' +
+            '<div class="iot-field-label"><span>笔尖引擎类型</span></div>' +
+            '<select class="iot-select" id="iot-lab-kind" style="width:100%;">' +
+              STAMP_TYPES.map(function (st) {
+                return '<option value="' + st.id + '"' + (labDraftBrush.stampKind === st.id ? ' selected' : '') + '>' + st.name + '</option>';
+              }).join('') +
+            '</select>' +
           '</div>' +
+          '<div class="iot-field-row">' +
+            '<div class="iot-field-label"><span>默认笔尖尺寸</span><span id="iot-lv-sz">' + labDraftBrush.size + ' px</span></div>' +
+            '<input type="range" class="iot-range" id="iot-lr-sz" min="1.5" max="28" step="0.5" value="' + labDraftBrush.size + '"/>' +
+          '</div>' +
+          (labDraftBrush.stampKind === 'flat' ? (
+            '<div class="iot-field-row">' +
+              '<div class="iot-field-label"><span>斜扁尖刀锋倾角</span><span id="iot-lv-ang">' + (labDraftBrush.angle || 35) + '°</span></div>' +
+              '<input type="range" class="iot-range" id="iot-lr-ang" min="0" max="90" step="5" value="' + (labDraftBrush.angle || 35) + '"/>' +
+            '</div>'
+          ) : '') +
+          '<label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">' +
+            '<input type="checkbox" id="iot-lc-taper" ' + (labDraftBrush.taper !== false ? 'checked' : '') + '/>' +
+            '<span>启用首尾速度压感收尖（扁尖哥特建议关闭保留刀裁头）</span>' +
+          '</label>';
+      } else if (activeParamSeg === 'stroke') {
+        var ropePct = Math.round((labDraftBrush.streamline || 0.44) * 100);
+        var opPct = Math.round((labDraftBrush.opacity || 0.96) * 100);
+        var spPct = Math.round((labDraftBrush.spacing || 0.12) * 100);
+        segContentHtml =
+          '<div class="iot-field-row">' +
+            '<div class="iot-field-label"><span>流线防抖牵引（越高写字越稳）</span><span id="iot-lv-rope">' + ropePct + '%</span></div>' +
+            '<input type="range" class="iot-range" id="iot-lr-rope" min="0" max="75" step="5" value="' + ropePct + '"/>' +
+          '</div>' +
+          '<div class="iot-field-row">' +
+            '<div class="iot-field-label"><span>墨水不透明度（离屏整笔合成零漏墨）</span><span id="iot-lv-op">' + opPct + '%</span></div>' +
+            '<input type="range" class="iot-range" id="iot-lr-op" min="15" max="100" step="2" value="' + opPct + '"/>' +
+          '</div>' +
+          '<div class="iot-field-row">' +
+            '<div class="iot-field-label"><span>笔尖印章间距（越小越细腻）</span><span id="iot-lv-sp">' + spPct + '%</span></div>' +
+            '<input type="range" class="iot-range" id="iot-lr-sp" min="6" max="35" step="1" value="' + spPct + '"/>' +
+          '</div>';
+      } else {
+        var dpPct = Math.round((labDraftBrush.grainDepth || 0) * 100);
+        segContentHtml =
+          '<div class="iot-field-row">' +
+            '<div class="iot-field-label"><span>纸墨颗粒/飞白深度（每枚笔尖随机旋转偏移）</span><span id="iot-lv-dp">' + dpPct + '%</span></div>' +
+            '<input type="range" class="iot-range" id="iot-lr-dp" min="0" max="96" step="4" value="' + dpPct + '"/>' +
+          '</div>' +
+          '<div style="font-size:11.5px;color:var(--iot-text-sub);line-height:1.55;">提示：炭砂、枯笔与粉蜡笔尖采用每步独立随机旋转或顺势切线旋转算法，横竖撇捺转折均自然带出飞白毛边，不会出现固定网格条纹。</div>';
+      }
+
+      body.innerHTML = navHtml +
+        /* 吸顶固定实时试写台 */
+        '<div class="iot-sticky-lab">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+            '<span style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">试写台 · ' + escapeHtml(labDraftBrush.name) + '（直接在格上写字试笔）</span>' +
+            '<div style="display:flex;gap:5px;">' +
+              '<button type="button" class="iot-pill-btn" id="iot-pad-bg-toggle" style="padding:3px 8px;font-size:11px;">' + (lightPadBg ? '暗格底' : '宣纸底') + '</button>' +
+              '<button type="button" class="iot-pill-btn" id="iot-pad-reset" style="padding:3px 8px;font-size:11px;">重置波形</button>' +
+            '</div>' +
+          '</div>' +
+          '<canvas id="iot-brush-lab-pad" class="iot-checker-pad' + (lightPadBg ? ' iot-light-pad' : '') + '"></canvas>' +
         '</div>' +
 
+        /* 仿画世界真实笔触波形卡片列表 */
+        '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px;">' +
+          allB.map(function (b) {
+            var on = b.id === IOT.settings.activeBrushId;
+            return '<div class="iot-brush-wave-card' + (on ? ' iot-selected' : '') + '" data-select-brush="' + escapeHtml(b.id) + '">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">' +
+                '<span style="font-weight:700;color:' + (on ? 'var(--iot-accent)' : 'var(--iot-text)') + ';">' + escapeHtml(b.name) + '</span>' +
+                '<div style="display:flex;align-items:center;gap:5px;">' +
+                  '<span style="font-size:11px;color:var(--iot-text-sub);">' + b.size + '</span>' +
+                  (b.custom ? '<span data-del-brush="' + escapeHtml(b.id) + '" style="color:#e07a7a;padding:0 3px;">✕</span>' : '') +
+                '</div>' +
+              '</div>' +
+              '<canvas class="iot-wave-canvas" data-wave-for="' + escapeHtml(b.id) + '"></canvas>' +
+            '</div>';
+          }).join('') +
+        '</div>' +
+
+        /* 三段胶囊参数精细调校舱 */
         '<div class="iot-clip-card">' +
-          '<div style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">精细调校笔尖与纸墨肌理（调完可存为专属新笔刷）</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:4px;">' +
-            '<div>' +
-              '<div class="iot-field-label"><span>笔尖形态</span></div>' +
-              '<select class="iot-select" id="iot-lab-nib" style="width:100%;">' +
-                '<option value="taper"' + (labDraftBrush.nib !== 'flat' ? ' selected' : '') + '>圆尖 · 柳叶出锋（写行楷/连笔）</option>' +
-                '<option value="flat"' + (labDraftBrush.nib === 'flat' ? ' selected' : '') + '>35°斜扁尖 · 哥特书法（横细竖粗）</option>' +
-              '</select>' +
-            '</div>' +
-            '<div>' +
-              '<div class="iot-field-label"><span>纸墨纹理掩膜</span></div>' +
-              '<select class="iot-select" id="iot-lab-grain" style="width:100%;">' +
-                GRAINS.map(function (g) {
-                  return '<option value="' + g.id + '"' + (labDraftBrush.grain === g.id ? ' selected' : '') + '>' + g.name + '</option>';
-                }).join('') +
-              '</select>' +
-            '</div>' +
-            '<div>' +
-              '<div class="iot-field-label"><span>默认笔触字号</span><span id="iot-lv-sz">' + labDraftBrush.size + ' px</span></div>' +
-              '<input type="range" class="iot-range" id="iot-lr-sz" min="1.5" max="26" step="0.5" value="' + labDraftBrush.size + '"/>' +
-            '</div>' +
-            '<div>' +
-              '<div class="iot-field-label"><span>肌理啃噬深度 (对比度)</span><span id="iot-lv-dp">' + Math.round((labDraftBrush.grainDepth || 0) * 100) + '%</span></div>' +
-              '<input type="range" class="iot-range" id="iot-lr-dp" min="0" max="95" step="5" value="' + Math.round((labDraftBrush.grainDepth || 0) * 100) + '"/>' +
-            '</div>' +
-            '<div>' +
-              '<div class="iot-field-label"><span>纹理颗粒缩放</span><span id="iot-lv-sc">' + Math.round((labDraftBrush.grainScale || 0.4) * 100) + '%</span></div>' +
-              '<input type="range" class="iot-range" id="iot-lr-sc" min="15" max="120" step="5" value="' + Math.round((labDraftBrush.grainScale || 0.4) * 100) + '"/>' +
-            '</div>' +
-            '<div style="display:flex;align-items:center;gap:14px;padding-top:14px;">' +
-              '<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">' +
-                '<input type="checkbox" id="iot-lc-taper" ' + (labDraftBrush.taper !== false ? 'checked' : '') + '/><span>起收笔出锋</span>' +
-              '</label>' +
-              '<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">' +
-                '<input type="checkbox" id="iot-lc-wet" ' + (labDraftBrush.wetEdge ? 'checked' : '') + '/><span>水彩墨晕边</span>' +
-              '</label>' +
-            '</div>' +
+          '<div class="iot-seg-tabs">' +
+            '<button type="button" class="iot-seg-btn' + (activeParamSeg === 'nib' ? ' iot-active' : '') + '" data-pseg="nib">笔尖形态</button>' +
+            '<button type="button" class="iot-seg-btn' + (activeParamSeg === 'stroke' ? ' iot-active' : '') + '" data-pseg="stroke">运笔防抖</button>' +
+            '<button type="button" class="iot-seg-btn' + (activeParamSeg === 'grain' ? ' iot-active' : '') + '" data-pseg="grain">飞白肌理</button>' +
           '</div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">' +
-            '<input type="text" class="iot-input" id="iot-new-brush-name" style="flex:1;min-width:140px;" placeholder="给调好的新笔刷起个名字（如：簪花小楷笔）"/>' +
-            '<button type="button" class="iot-pill-btn iot-primary" id="iot-save-custom-brush">+ 另存为我的专属笔刷</button>' +
+          segContentHtml +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--iot-border);">' +
+            '<input type="text" class="iot-input" id="iot-new-brush-name" style="flex:1;min-width:135px;" placeholder="输入新笔刷名（如：簪花小楷）"/>' +
+            '<button type="button" class="iot-pill-btn iot-primary" id="iot-save-custom-brush">+ 另存专属笔刷</button>' +
           '</div>' +
         '</div>';
 
       var pad = document.getElementById('iot-brush-lab-pad');
+      var curTheme = IOT.THEMES.find(function (t) { return t.id === IOT.settings.theme; }) || IOT.THEMES[0];
+      var isLightTheme = curTheme.id.indexOf('light') === 0;
+      var waveCol = isLightTheme ? '#332625' : '#efe5e3';
+
       setTimeout(function () {
-        drawSampleWaveOnPad(pad, labDraftBrush);
+        drawStrokePreviewWave(pad, labDraftBrush, lightPadBg ? '#261e1d' : (curTheme.fg || '#c89693'));
         bindInteractivePad(pad, function () { return labDraftBrush; });
+        var waveCanvases = body.querySelectorAll('[data-wave-for]');
+        for (var i = 0; i < waveCanvases.length; i++) {
+          var wc = waveCanvases[i];
+          var bObj = getBrushById(wc.getAttribute('data-wave-for'));
+          drawStrokePreviewWave(wc, bObj, bObj.id === IOT.settings.activeBrushId ? (curTheme.fg || '#c89693') : waveCol);
+        }
       }, 30);
 
       var applyLive = function () {
         if (IOT.brush && IOT.brush.applyBrushConfig) IOT.brush.applyBrushConfig(labDraftBrush);
-        drawSampleWaveOnPad(pad, labDraftBrush);
+        drawStrokePreviewWave(pad, labDraftBrush, lightPadBg ? '#261e1d' : (curTheme.fg || '#c89693'));
+        var curCardWave = body.querySelector('[data-wave-for="' + labDraftBrush.id + '"]');
+        if (curCardWave) drawStrokePreviewWave(curCardWave, labDraftBrush, curTheme.fg || '#c89693');
       };
 
-      document.getElementById('iot-pad-reset').addEventListener('click', function () {
-        drawSampleWaveOnPad(pad, labDraftBrush);
+      document.getElementById('iot-pad-bg-toggle').addEventListener('click', function () {
+        lightPadBg = !lightPadBg;
+        renderToolsTabInto(body);
       });
-      document.getElementById('iot-lab-nib').addEventListener('change', function (e) {
-        labDraftBrush.nib = e.target.value; applyLive();
-      });
-      document.getElementById('iot-lab-grain').addEventListener('change', function (e) {
-        labDraftBrush.grain = e.target.value;
-        if (e.target.value !== 'none' && !labDraftBrush.grainDepth) {
-          labDraftBrush.grainDepth = 0.65;
-          document.getElementById('iot-lr-dp').value = 65;
-          document.getElementById('iot-lv-dp').textContent = '65%';
-        }
+      document.getElementById('iot-pad-reset').addEventListener('click', applyLive);
+
+      var elKind = document.getElementById('iot-lab-kind');
+      if (elKind) elKind.addEventListener('change', function (e) {
+        labDraftBrush.stampKind = e.target.value;
+        if (e.target.value === 'flat') labDraftBrush.taper = false;
         applyLive();
+        renderToolsTabInto(body);
       });
-      document.getElementById('iot-lr-sz').addEventListener('input', function (e) {
+
+      var elSz = document.getElementById('iot-lr-sz');
+      if (elSz) elSz.addEventListener('input', function (e) {
         labDraftBrush.size = Number(e.target.value);
         document.getElementById('iot-lv-sz').textContent = labDraftBrush.size + ' px';
         applyLive();
       });
-      document.getElementById('iot-lr-dp').addEventListener('input', function (e) {
+
+      var elAng = document.getElementById('iot-lr-ang');
+      if (elAng) elAng.addEventListener('input', function (e) {
+        labDraftBrush.angle = Number(e.target.value);
+        document.getElementById('iot-lv-ang').textContent = labDraftBrush.angle + '°';
+        applyLive();
+      });
+
+      var elTaper = document.getElementById('iot-lc-taper');
+      if (elTaper) elTaper.addEventListener('change', function (e) {
+        labDraftBrush.taper = !!e.target.checked;
+        applyLive();
+      });
+
+      var elRope = document.getElementById('iot-lr-rope');
+      if (elRope) elRope.addEventListener('input', function (e) {
+        labDraftBrush.streamline = Number(e.target.value) / 100;
+        document.getElementById('iot-lv-rope').textContent = e.target.value + '%';
+        applyLive();
+      });
+
+      var elOp = document.getElementById('iot-lr-op');
+      if (elOp) elOp.addEventListener('input', function (e) {
+        labDraftBrush.opacity = Number(e.target.value) / 100;
+        document.getElementById('iot-lv-op').textContent = e.target.value + '%';
+        applyLive();
+      });
+
+      var elSp = document.getElementById('iot-lr-sp');
+      if (elSp) elSp.addEventListener('input', function (e) {
+        labDraftBrush.spacing = Number(e.target.value) / 100;
+        document.getElementById('iot-lv-sp').textContent = e.target.value + '%';
+        applyLive();
+      });
+
+      var elDp = document.getElementById('iot-lr-dp');
+      if (elDp) elDp.addEventListener('input', function (e) {
         labDraftBrush.grainDepth = Number(e.target.value) / 100;
         document.getElementById('iot-lv-dp').textContent = e.target.value + '%';
         applyLive();
-      });
-      document.getElementById('iot-lr-sc').addEventListener('input', function (e) {
-        labDraftBrush.grainScale = Number(e.target.value) / 100;
-        document.getElementById('iot-lv-sc').textContent = e.target.value + '%';
-        applyLive();
-      });
-      document.getElementById('iot-lc-taper').addEventListener('change', function (e) {
-        labDraftBrush.taper = !!e.target.checked; applyLive();
-      });
-      document.getElementById('iot-lc-wet').addEventListener('change', function (e) {
-        labDraftBrush.wetEdge = !!e.target.checked; applyLive();
       });
 
       document.getElementById('iot-save-custom-brush').addEventListener('click', function () {
@@ -519,7 +636,6 @@
         var nb = JSON.parse(JSON.stringify(labDraftBrush));
         nb.id = 'cb_' + Date.now();
         nb.name = nm;
-        nb.desc = (nb.nib === 'flat' ? '斜扁尖' : '柳叶尖') + ' · ' + (GRAINS.find(function (g) { return g.id === nb.grain; }) || GRAINS[0]).name;
         nb.custom = true;
         customBrushes.push(nb);
         saveCustomBrushes();
@@ -528,38 +644,45 @@
         labDraftBrush = JSON.parse(JSON.stringify(nb));
         if (IOT.brush && IOT.brush.applyBrushConfig) IOT.brush.applyBrushConfig(nb);
         renderToolsTabInto(body);
-        IOT.toast('已保存并装备新笔刷：《' + nm + '》');
+        IOT.toast('已保存专属笔刷：《' + nm + '》');
       });
 
     } else {
-      /* 子标签 2：云端字库懒人解析舱 */
+      /* 子标签 2：20款名家字库舱 + Zeoseven编号/毛球JSON一键导入 */
       var fonts = getAllFonts();
+      /* 打开字库面板时后台预拉取全部字库真名以展示真实预览 */
+      fonts.forEach(function (f) { if (f.id !== 'inherit') ensureFontLoaded(f.id); });
+
       body.innerHTML = navHtml +
         '<div class="iot-clip-card" style="margin-bottom:12px;">' +
-          '<div style="font-size:13px;font-weight:700;color:var(--iot-accent);">云端字库扩展（供楼层 T 自由打字批注使用）</div>' +
-          '<div style="font-size:11.5px;color:var(--iot-text-sub);line-height:1.5;">懒人一键解析：粘贴网页 CSS 引入代码（如 <code>@import url(\'https://.../result.css\'); font-family:\'...\';</code>），或直接粘贴 <code>.ttf / .woff2 / .otf</code> 字体直链：</div>' +
-          '<textarea class="iot-textarea" id="iot-font-raw" style="min-height:68px;" placeholder="在此粘贴 @import 代码或 https://.../xxx.woff2 直链..."></textarea>' +
-          '<div style="display:flex;justify-content:flex-end;">' +
-            '<button type="button" class="iot-pill-btn" id="iot-font-parse-btn">' + IOT.svg('sparkle', 13) + '<span>自动提取填入下方</span></button>' +
+          '<div style="font-size:13px;font-weight:700;color:var(--iot-accent);">云端字库扩展（自动抓取 result.css 官方真名 · 零下划线错名）</div>' +
+          '<div style="font-size:11.5px;color:var(--iot-text-sub);line-height:1.55;">支持三种懒人方式：① 直接填 Zeoseven 纯数字编号（如 <code>175</code> 风雅宋、<code>156</code> 平方时光体、<code>273</code> 月星楷）；② 粘贴 <code>@import / .ttf / .woff2</code> 链接；③ 一键导入毛球点心铺等字体包 <code>.json</code>：</div>' +
+          '<div style="display:flex;gap:6px;">' +
+            '<input type="text" class="iot-input" id="iot-font-raw" style="flex:1;min-width:0;" placeholder="填数字编号（如 175）或粘贴 CSS / .woff2 链接..."/>' +
+            '<button type="button" class="iot-pill-btn" id="iot-font-parse-btn">解析</button>' +
           '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">' +
-            '<input type="text" class="iot-input" id="iot-font-name" placeholder="显示简称（必填，如：瘦金体）"/>' +
-            '<input type="text" class="iot-input" id="iot-font-fam" placeholder="fontFamily（直链可留空自动生成）"/>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<input type="text" class="iot-input" id="iot-font-name" style="width:130px;" placeholder="显示简称（必填）"/>' +
+            '<input type="text" class="iot-input" id="iot-font-url" style="flex:1;min-width:140px;" placeholder="result.css 或 .ttf / .woff2 链接"/>' +
+            '<button type="button" class="iot-pill-btn iot-primary" id="iot-font-add-btn">+ 启用</button>' +
           '</div>' +
-          '<div style="display:flex;gap:8px;">' +
-            '<input type="text" class="iot-input" id="iot-font-url" style="flex:1;" placeholder="字体 .css 或 .ttf / .woff2 链接"/>' +
-            '<button type="button" class="iot-pill-btn iot-primary" id="iot-font-add-btn">+ 保存启用</button>' +
+          '<div style="display:flex;gap:8px;padding-top:4px;">' +
+            '<button type="button" class="iot-pill-btn" id="iot-font-json-btn">' + IOT.svg('upload', 13) + '<span>批量导入字体包 .json</span></button>' +
+            '<input type="file" id="iot-font-json-file" accept=".json" style="display:none;"/>' +
           '</div>' +
         '</div>' +
 
         '<div class="iot-clip-grid">' +
-          fonts.map(function (f) {
-            return '<div class="iot-clip-card" style="gap:6px;">' +
+          fonts.filter(function (f) { return f.id !== 'inherit'; }).map(function (f) {
+            var safeId = String(f.id).replace(/[^a-zA-Z0-9_-]/g, '');
+            return '<div class="iot-clip-card" style="gap:6px;padding:11px 13px;">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;">' +
                 '<span class="iot-badge">' + escapeHtml(f.name) + '</span>' +
-                (f.custom ? '<button type="button" class="iot-pill-btn iot-danger" data-del-font="' + escapeHtml(f.id) + '" style="padding:2px 8px;font-size:11px;">移除</button>' : '<span style="font-size:11px;color:var(--iot-text-sub);">内置</span>') +
+                (f.custom
+                  ? '<button type="button" class="iot-pill-btn iot-danger" data-del-font="' + escapeHtml(f.id) + '" style="padding:2px 8px;font-size:11px;">移除</button>'
+                  : '<span style="font-size:10.5px;color:var(--iot-text-sub);">内置名家</span>') +
               '</div>' +
-              '<div style="font-size:17px;padding:8px 4px;font-family:' + escapeHtml(f.family) + ';">时光之墨 · 落笔生花 Ink of Time</div>' +
+              '<div data-iot-font="' + safeId + '" style="font-size:18px;font-weight:400;letter-spacing:0.5px;padding:6px 2px;color:var(--iot-text);">时光之墨 · 落笔生花</div>' +
             '</div>';
           }).join('') +
         '</div>';
@@ -567,24 +690,60 @@
       document.getElementById('iot-font-parse-btn').addEventListener('click', function () {
         var res = parseLazyFontInput(document.getElementById('iot-font-raw').value);
         if (res.url) document.getElementById('iot-font-url').value = res.url;
-        if (res.family) {
-          document.getElementById('iot-font-fam').value = res.family;
-          if (!document.getElementById('iot-font-name').value) {
-            document.getElementById('iot-font-name').value = res.family;
-          }
+        if (res.zeoCode && !document.getElementById('iot-font-name').value) {
+          document.getElementById('iot-font-name').value = '字库 #' + res.zeoCode;
+        } else if (res.family && !document.getElementById('iot-font-name').value) {
+          document.getElementById('iot-font-name').value = res.family;
         }
-        IOT.toast(res.url ? '已自动提取字体链接！' : '未识别到有效 URL，请检查内容');
+        IOT.toast(res.url ? '已解析字库地址！确认简称后点启用' : '未识别到有效编号或链接');
       });
 
-      document.getElementById('iot-font-add-btn').addEventListener('click', function () {
+      document.getElementById('iot-font-add-btn').addEventListener('click', async function () {
         var name = document.getElementById('iot-font-name').value.trim();
         var url = document.getElementById('iot-font-url').value.trim();
-        var fam = document.getElementById('iot-font-fam').value.trim() || ('IOTFont_' + Date.now());
-        if (!name || !url) { IOT.toast('请填写显示简称与字体链接'); return; }
-        userFonts.push({ id: 'uf_' + Date.now(), name: name, family: fam, url: url });
+        if (!url) {
+          var auto = parseLazyFontInput(document.getElementById('iot-font-raw').value);
+          url = auto.url;
+        }
+        if (!name || !url) { IOT.toast('请填写显示简称与字库链接/编号'); return; }
+        var nf = { id: 'uf_' + Date.now(), name: name, url: url, custom: true };
+        userFonts.unshift(nf);
         saveUserFonts();
+        await ensureFontLoaded(nf.id);
         renderToolsTabInto(body);
-        IOT.toast('字库《' + name + '》已启用！可在左侧栏 T 工具选用');
+        IOT.toast('字库《' + name + '》已解析真名并启用！');
+      });
+
+      document.getElementById('iot-font-json-btn').addEventListener('click', function () {
+        document.getElementById('iot-font-json-file').click();
+      });
+
+      document.getElementById('iot-font-json-file').addEventListener('change', function (ev) {
+        var file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var data = JSON.parse(String(reader.result || ''));
+            var arr = Array.isArray(data) ? data : (Array.isArray(data.fonts) ? data.fonts : Object.values(data));
+            var count = 0;
+            arr.forEach(function (item, idx) {
+              if (!item || typeof item !== 'object') return;
+              var nm = item.name || item.title || item.label;
+              var u = item.url || item.css || item.src || (item.id && /^\d+$/.test(String(item.id)) ? ('https://fontsapi.zeoseven.com/' + item.id + '/main/result.css') : '');
+              if (nm && u) {
+                userFonts.push({ id: 'uf_' + Date.now() + '_' + idx, name: String(nm), url: String(u), family: item.family || item.fontFamily || '', custom: true });
+                count++;
+              }
+            });
+            saveUserFonts();
+            renderToolsTabInto(body);
+            IOT.toast('成功批量导入 ' + count + ' 款字库！');
+          } catch (e) {
+            IOT.toast('字体包 JSON 解析失败');
+          }
+        };
+        reader.readAsText(file);
       });
     }
 
@@ -598,6 +757,12 @@
     });
 
     body.onclick = function (e) {
+      var segBtn = e.target.closest('[data-pseg]');
+      if (segBtn) {
+        activeParamSeg = segBtn.getAttribute('data-pseg');
+        renderToolsTabInto(body);
+        return;
+      }
       var delB = e.target.closest('[data-del-brush]');
       if (delB) {
         e.stopPropagation();
@@ -617,7 +782,7 @@
         labDraftBrush = JSON.parse(JSON.stringify(getBrushById(id)));
         if (IOT.brush && IOT.brush.applyBrushConfig) IOT.brush.applyBrushConfig(labDraftBrush);
         renderToolsTabInto(body);
-        IOT.toast('已切换画笔：' + labDraftBrush.name);
+        IOT.toast('已装备：' + labDraftBrush.name);
         return;
       }
       var delF = e.target.closest('[data-del-font]');
@@ -626,7 +791,7 @@
         userFonts = userFonts.filter(function (x) { return x.id !== fid; });
         saveUserFonts();
         renderToolsTabInto(body);
-        IOT.toast('已移除该云端字体');
+        IOT.toast('已移除该字体');
       }
     };
   }
@@ -636,11 +801,12 @@
       loadCustomBrushes();
       loadUserFonts();
     },
-    GRAINS: GRAINS,
-    getGrainTile: getGrainTile,
     getAllBrushes: getAllBrushes,
     getBrushById: getBrushById,
     getAllFonts: getAllFonts,
+    getFontObj: getFontObj,
+    ensureFontLoaded: ensureFontLoaded,
+    getResolvedFamilyString: getResolvedFamilyString,
     renderToolsTabInto: renderToolsTabInto
   };
 
