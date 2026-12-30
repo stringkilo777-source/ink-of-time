@@ -1,0 +1,682 @@
+(function () {
+  'use strict';
+
+  var IOT = window.IOT;
+  if (!IOT) return;
+
+  /* 1. 界面主题列表与全局设置 */
+  var UI_THEMES = [
+    { id: 'dark-mocha',  name: '夜 · 摩卡豆沙', bg: '#211d1c', fg: '#c89693' },
+    { id: 'dark-sakura', name: '夜 · 暗樱墨染', bg: '#1e1a21', fg: '#ff859d' },
+    { id: 'dark-jade',   name: '夜 · 青黛红月', bg: '#142327', fg: '#d65d66' },
+    { id: 'light-paper', name: '日 · 宣纸桃墨', bg: '#f3ede4', fg: '#a84656' },
+    { id: 'light-cloud', name: '日 · 桃粉云白', bg: '#fbf2f5', fg: '#d46682' },
+    { id: 'st-native',   name: '随 · 酒馆原生', bg: '#242429', fg: '#c89693' }
+  ];
+
+  var DEFAULT_SETTINGS = {
+    theme: 'dark-mocha',
+    showFab: true,
+    fabSnap: true,
+    fabLeft: null,
+    fabTop: null,
+    customFabUrl: '',
+    activeBrushId: 'charcoal',
+    penColor: '#c89693',
+    readerPalette: 'warm_book',
+    readerFont: 'chuxia',
+    readerSize: 16,
+    readerLineHeight: 1.9,
+    readerMargin: 22,
+    readerPageMode: 'scroll',
+    readerFx: 'none',
+    apiUrl: '',
+    apiKey: '',
+    apiModel: 'gpt-4o-mini',
+    visionUrl: '',
+    visionKey: '',
+    visionModel: 'gpt-4o'
+  };
+
+  /* 2. 22 款精确 stack 云端名家字库 + 分片字形激活器 */
+  var BUILTIN_FONTS = [
+    { id: 'chuxia',   cat: 'song',  short: '初夏明朝',   name: '清瘦宋 · 初夏明朝体', url: 'https://fontsapi.zeoseven.com/272/main/result.css', stack: "'Early Summer Serif VF', 'Noto Serif CJK', serif", titleWeight: 500 },
+    { id: 'zhisong',  cat: 'song',  short: '霞鹜新致宋', name: '清瘦宋 · 霞鹜新致宋', url: 'https://fontsapi.zeoseven.com/22/main/result.css',  stack: "'LXGW Neo ZhiSong', 'LXGW ZhiSong CL', serif", titleWeight: 400 },
+    { id: 'fangsong', cat: 'song',  short: '朱雀仿宋',   name: '清瘦宋 · 朱雀仿宋',   url: 'https://fontsapi.zeoseven.com/7/main/result.css',   stack: "'Zhuque Fangsong (technical preview)', serif", titleWeight: 400 },
+    { id: 'zc_fs',    cat: 'song',  short: '仲春仿宋',   name: '清隽宋 · 仲春仿宋',   url: 'https://fontsapi.zeoseven.com/583/main/result.css', stack: "'ZhongChunFangSong', serif", titleWeight: 400 },
+    { id: 'oldsong',  cat: 'song',  short: '京华老宋',   name: '复古宋 · 京华老宋体', url: 'https://fontsapi.zeoseven.com/309/main/result.css', stack: "'KingHwaOldSong', serif", titleWeight: 400 },
+    { id: 'mingchao', cat: 'song',  short: '汇文明朝',   name: '复古宋 · 汇文明朝体', url: 'https://fontsapi.zeoseven.com/256/main/result.css', stack: "'Huiwen-mincho', serif", titleWeight: 400 },
+    { id: 'clearhan', cat: 'song',  short: '屏显臻宋',   name: '出版宋 · 屏显臻宋',   url: 'https://fontsapi.zeoseven.com/79/main/result.css',  stack: "'Clear Han Serif', 'Noto Serif CJK', serif", titleWeight: 600 },
+    { id: 'kaiti',    cat: 'calli', short: '霞鹜文楷',   name: '清雅楷 · 霞鹜文楷',   url: 'https://fontsapi.zeoseven.com/292/main/result.css', stack: "'LXGW WenKai', serif", titleWeight: 500 },
+    { id: 'guange',   cat: 'calli', short: '馆阁楷书',   name: '端庄楷 · 馆阁楷体',   url: 'https://fontsapi.zeoseven.com/2432/main/result.css', stack: "'GuanGeKai', 'LXGW WenKai', serif", titleWeight: 400 },
+    { id: 'xieyi',    cat: 'calli', short: '写意手书',   name: '手写体 · 写意手书体', url: 'https://fontsapi.zeoseven.com/802/main/result.css', stack: "'YShi-Written', cursive, serif", titleWeight: 400 },
+    { id: 'zhimang',  cat: 'calli', short: '志莽行书',   name: '江湖书 · 钟齐志莽行书', url: 'https://fonts.loli.net/css2?family=Zhi+Mang+Xing&display=swap', altUrl: 'https://fontsapi.zeoseven.com/72/main/result.css', stack: "'Zhi Mang Xing', 'LXGW WenKai', cursive, serif", titleWeight: 400 },
+    { id: 'mashan',   cat: 'calli', short: '马善政楷行', name: '江湖书 · 马善政毛笔楷', url: 'https://fonts.loli.net/css2?family=Ma+Shan+Zheng&display=swap', altUrl: 'https://fontsapi.zeoseven.com/31/main/result.css', stack: "'Ma Shan Zheng', 'LXGW WenKai', cursive, serif", titleWeight: 400 },
+    { id: 'longcang', cat: 'calli', short: '龙藏手写',   name: '手写体 · 龙藏清瘦行书', url: 'https://fonts.loli.net/css2?family=Long+Cang&display=swap', altUrl: 'https://fontsapi.zeoseven.com/249/main/result.css', stack: "'Long Cang', 'LXGW WenKai', cursive, serif", titleWeight: 400 },
+    { id: 'liujian',  cat: 'calli', short: '流江毛草',   name: '江湖书 · 流江狂放毛草', url: 'https://fonts.loli.net/css2?family=Liu+Jian+Mao+Cao&display=swap', altUrl: 'https://fontsapi.zeoseven.com/82/main/result.css', stack: "'Liu Jian Mao Cao', cursive, serif", titleWeight: 400 },
+    { id: 'jinglong', cat: 'calli', short: '静龙行书',   name: '书法体 · 云峰静龙行书', url: 'https://fontsapi.zeoseven.com/445/main/result.css', stack: "'YunFengJingLongXingShu', cursive, serif", titleWeight: 400 },
+    { id: 'feiyun',   cat: 'calli', short: '云峰飞云',   name: '书法体 · 云峰飞云体',   url: 'https://fontsapi.zeoseven.com/446/main/result.css', stack: "'YunFengFeiYunTi', cursive, serif", titleWeight: 400 },
+    { id: 'hanchan',  cat: 'calli', short: '云峰寒蝉',   name: '手写体 · 云峰寒蝉体',   url: 'https://fontsapi.zeoseven.com/444/main/result.css', stack: "'YunFengHanChanTi', cursive, serif", titleWeight: 400 },
+    { id: 'en_cormorant', cat: 'en', short: 'EN·画报衬线', name: '西文 · Cormorant 高定衬线', url: 'https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&display=swap', stack: "'Cormorant Garamond', serif", titleWeight: 500 },
+    { id: 'en_cinzel',    cat: 'en', short: 'EN·罗马碑铭', name: '西文 · Cinzel 碑铭大写体',  url: 'https://fonts.loli.net/css2?family=Cinzel:wght@500;600&display=swap', stack: "'Cinzel', serif", titleWeight: 500 },
+    { id: 'en_vibes',     cat: 'en', short: 'EN·钢笔花体', name: '西文 · Great Vibes 连笔花体', url: 'https://fonts.loli.net/css2?family=Great+Vibes&display=swap', stack: "'Great Vibes', cursive, serif", titleWeight: 400 },
+    { id: 'sans',       cat: 'other', short: '更纱细黑', name: '无衬线 · 更纱现代细黑', url: 'https://fontsapi.zeoseven.com/161/main/result.css', stack: "'Sarasa Gothic SC', 'PingFang SC', sans-serif", titleWeight: 600 },
+    { id: 'inherit_st', cat: 'other', short: '跟随酒馆', name: '全局 · 跟随酒馆当前字体', url: '', stack: 'inherit', titleWeight: 600 }
+  ];
+
+  /* 3. 12 款高定纸墨色卡 + 手账台高定装帧底板预设 */
+  var PAPER_PALETTES = [
+    { id: 'kraft_almond',    short: '杏仁牛皮', name: '杏仁牛皮 (#EDDCC4)', bg: '#d8c4a8', paper: '#eddcc4', text: '#382417', sub: '#7d5a44', accent: '#b85228', border: 'rgba(138,92,62,0.28)', mark: 'rgba(184,82,40,0.16)', dark: false },
+    { id: 'warm_book',       short: '旧书米白', name: '旧书米白 (#F3EFE6)', bg: '#e2ddd2', paper: '#f3efe6', text: '#262422', sub: '#756e66', accent: '#984b3e', border: 'rgba(117,110,102,0.24)', mark: 'rgba(152,75,62,0.15)', dark: false },
+    { id: 'pure_porcelain',  short: '冷白瓷宣', name: '冷白瓷宣 (#F8F9FA)', bg: '#dfe4ea', paper: '#f8f9fa', text: '#1f2328', sub: '#687382', accent: '#3b6284', border: 'rgba(59,98,132,0.22)', mark: 'rgba(59,98,132,0.14)', dark: false },
+    { id: 'celadon_fog',     short: '宋瓷烟青', name: '宋瓷烟青 (#DFECE8)', bg: '#cbe0da', paper: '#dfece8', text: '#182b27', sub: '#4d736b', accent: '#2a7567', border: 'rgba(42,117,103,0.25)', mark: 'rgba(42,117,103,0.15)', dark: false },
+    { id: 'blush_powder',    short: '樱雾玫瑰', name: '樱雾玫瑰 (#F9E6EB)', bg: '#ecd0d8', paper: '#f9e6eb', text: '#361d23', sub: '#8c5564', accent: '#c44967', border: 'rgba(196,73,103,0.25)', mark: 'rgba(196,73,103,0.15)', dark: false },
+    { id: 'glacier_salt',    short: '冰川海盐', name: '冰川海盐 (#E0ECF5)', bg: '#cadbe9', paper: '#e0ecf5', text: '#1c2b38', sub: '#5c748a', accent: '#486b8a', border: 'rgba(72,107,138,0.24)', mark: 'rgba(72,107,138,0.14)', dark: false },
+    { id: 'ink_night',       short: '哑光墨黑', name: '哑光墨黑 (#1A1A1D)', bg: '#101012', paper: '#1a1a1d', text: '#e6e2d8', sub: '#969086', accent: '#cfa670', border: 'rgba(207,166,112,0.26)', mark: 'rgba(207,166,112,0.18)', dark: true },
+    { id: 'titanium_night',  short: '钛银幻夜', name: '钛银幻夜 (#14171F)', bg: '#0b0d13', paper: '#14171f', text: '#e4ebf5', sub: '#8fa1bd', accent: '#7c9eff', border: 'rgba(124,158,255,0.26)', mark: 'rgba(124,158,255,0.18)', dark: true },
+    { id: 'abyss_navy',      short: '深海夜蓝', name: '深海夜蓝 (#0D1B30)', bg: '#07101e', paper: '#0d1b30', text: '#e4f0fb', sub: '#7fa6cf', accent: '#60a5fa', border: 'rgba(96,165,250,0.28)', mark: 'rgba(96,165,250,0.20)', dark: true },
+    { id: 'pine_smoke',      short: '森屿松烟', name: '森屿松烟 (#0F241D)', bg: '#081511', paper: '#0f241d', text: '#e3f4ee', sub: '#7cb8a4', accent: '#4cc39a', border: 'rgba(76,195,154,0.28)', mark: 'rgba(76,195,154,0.19)', dark: true },
+    { id: 'deep_plum',       short: '暮灰淡紫', name: '暮灰淡紫 (#191720)', bg: '#100e15', paper: '#191720', text: '#eadcff', sub: '#a69bbc', accent: '#b8a4dc', border: 'rgba(184,164,220,0.26)', mark: 'rgba(184,164,220,0.17)', dark: true },
+    { id: 'vintage_crimson', short: '复古藏红', name: '复古藏红 (#4A181B)', bg: '#2b0c0e', paper: '#4a181b', text: '#f3eae0', sub: '#cbb4a2', accent: '#d6b27c', border: 'rgba(214,178,124,0.30)', mark: 'rgba(214,178,124,0.19)', dark: true }
+  ];
+
+  var STUDIO_TEMPLATES = [
+    { id: 'editorial_feather', name: '融底画报 · 羽化顶图特刊' },
+    { id: 'vertical_poetic',   name: '竖题诗笺 · 古籍双列折题' },
+    { id: 'magazine_offset',   name: '错位画幅 · 电影明信片' },
+    { id: 'modern_margin',     name: '现代侧记 · 宽边眉批手札' },
+    { id: 'cornell_grid',      name: '学术手账 · 康奈尔方格笺' }
+  ];
+
+  var userFonts = [];
+
+  /* 4. 颜色数学与智能反差色卡生成器 */
+  function hexToRgbaStr(hex, alpha) {
+    var clean = String(hex || '#f3efe6').replace('#', '').trim();
+    var full = clean.length === 3 ? clean.split('').map(function (c) { return c + c; }).join('') : clean;
+    var num = parseInt(full, 16) || 0xf3efe6;
+    var a = Math.max(0, Math.min(1, alpha === undefined ? 0.85 : alpha));
+    return 'rgba(' + ((num >> 16) & 255) + ',' + ((num >> 8) & 255) + ',' + (num & 255) + ',' + a.toFixed(3) + ')';
+  }
+
+  function hslToHex(h, s, l) {
+    var hh = ((Number(h) % 360) + 360) % 360;
+    var ss = Math.max(0, Math.min(100, Number(s))) / 100;
+    var ll = Math.max(0, Math.min(100, Number(l))) / 100;
+    var c = (1 - Math.abs(2 * ll - 1)) * ss;
+    var x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+    var m = ll - c / 2;
+    var r = 0, g = 0, b = 0;
+    if (hh < 60) { r = c; g = x; } else if (hh < 120) { r = x; g = c; }
+    else if (hh < 180) { g = c; b = x; } else if (hh < 240) { g = x; b = c; }
+    else if (hh < 300) { r = x; b = c; } else { r = c; b = x; }
+    var toH = function (v) { var hex = Math.round((v + m) * 255).toString(16); return hex.length < 2 ? '0' + hex : hex; };
+    return '#' + toH(r) + toH(g) + toH(b);
+  }
+
+  function hexToHsl(hex) {
+    var clean = String(hex || '#f3efe6').replace('#', '').trim();
+    var full = clean.length === 3 ? clean.split('').map(function (c) { return c + c; }).join('') : clean;
+    var num = parseInt(full, 16) || 0xf3efe6;
+    var r = ((num >> 16) & 255) / 255, g = ((num >> 8) & 255) / 255, b = (num & 255) / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+    var h = 0, s = 0;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+      else if (max === g) h = ((b - r) / d + 2) * 60;
+      else h = ((r - g) / d + 4) * 60;
+    }
+    return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100), lum: 0.299 * r + 0.587 * g + 0.114 * b };
+  }
+
+  function buildSmartPaletteFromPaperHex(paperHex, prevCustom, overrideField, overrideHex) {
+    var basePaper = (overrideField === 'paper' && overrideHex) ? overrideHex : (paperHex || (prevCustom && prevCustom.paper) || '#f3efe6');
+    var info = hexToHsl(basePaper), isDark = info.lum <= 0.46;
+    var textHex = isDark ? hslToHex(info.h, Math.min(30, info.s * 0.5), 91) : hslToHex(info.h, Math.min(35, info.s * 0.6), 14);
+    var accentHex = isDark ? hslToHex(info.h, Math.max(46, Math.min(82, info.s + 26)), 70) : hslToHex((info.h + 8) % 360, Math.max(42, Math.min(76, info.s + 24)), 37);
+    if (prevCustom && overrideField && overrideField !== 'paper') {
+      textHex = prevCustom.text || textHex;
+      accentHex = prevCustom.accent || accentHex;
+    }
+    if (overrideField === 'text' && overrideHex) textHex = overrideHex;
+    if (overrideField === 'accent' && overrideHex) accentHex = overrideHex;
+    var tHsl = hexToHsl(textHex);
+    var subHex = hslToHex(tHsl.h, Math.min(28, tHsl.s * 0.7), isDark ? Math.max(52, tHsl.l - 23) : Math.min(54, tHsl.l + 28));
+    var bgHex = hslToHex(info.h, Math.min(95, info.s * 0.92), isDark ? Math.max(3, info.l - 6) : Math.max(8, info.l - 9));
+    return {
+      id: (prevCustom && prevCustom.id) || 'custom_live',
+      short: (prevCustom && prevCustom.short) || '自定色',
+      name: (prevCustom && prevCustom.name) || '色环自定纸墨',
+      bg: bgHex, paper: basePaper, text: textHex, sub: subHex, accent: accentHex,
+      border: hexToRgbaStr(accentHex, isDark ? 0.29 : 0.24),
+      mark: hexToRgbaStr(accentHex, isDark ? 0.20 : 0.15),
+      dark: isDark
+    };
+  }
+
+  /* 5. 字库加载与懒人解析 */
+  function getAllFonts() {
+    return BUILTIN_FONTS.concat(userFonts);
+  }
+
+  function getFontById(id) {
+    var all = getAllFonts();
+    return all.find(function (f) { return f.id === id; }) || all[0];
+  }
+
+  function parseFontCssSnippet(raw) {
+    var s = String(raw || '').trim();
+    if (/^\d{1,6}$/.test(s)) {
+      return { url: 'https://fontsapi.zeoseven.com/' + s + '/main/result.css', fontFamily: '' };
+    }
+    var urlM = s.match(/https?:\/\/[^\s'")<>]+/i);
+    var famM = s.match(/font-family\s*:\s*['"]?([^;,'"\n}]+)['"]?/i);
+    return { url: urlM ? urlM[0] : '', fontFamily: (famM && famM[1]) ? famM[1].trim() : '' };
+  }
+
+  async function ensureCloudFontLoaded(fontId) {
+    if (!fontId || fontId === 'same' || fontId === 'inherit_st') return;
+    var f = getFontById(fontId);
+    if (!f || !f.url) return;
+    var safeId = String(f.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    var isCss = /\.css(\?.*)?$/i.test(f.url) || f.url.indexOf('fonts.') >= 0;
+
+    if (isCss) {
+      var linkId = 'iot-wf-' + safeId;
+      if (!document.getElementById(linkId)) {
+        var link = document.createElement('link');
+        link.id = linkId; link.rel = 'stylesheet'; link.crossOrigin = 'anonymous'; link.href = f.url;
+        if (f.altUrl) link.onerror = function () { if (link.href !== f.altUrl) link.href = f.altUrl; };
+        (document.head || document.documentElement).appendChild(link);
+      }
+      if (f.custom && (!f.stack || f.stack.indexOf('IOTCustom_') === 0)) {
+        try {
+          var res = await fetch(f.url);
+          if (res.ok) {
+            var txt = await res.text();
+            var m = txt.match(/font-family\s*:\s*['"]?([^;'"}\n]+)['"]?/i);
+            if (m && m[1]) f.stack = "'" + m[1].trim() + "', serif";
+          }
+        } catch (_) {}
+      }
+    } else {
+      var stId = 'iot-df-' + safeId;
+      if (!document.getElementById(stId)) {
+        var fam = (f.fontFamily || ('IOTDirect_' + safeId)).replace(/['"]/g, '');
+        f.stack = "'" + fam + "', serif";
+        var st = document.createElement('style');
+        st.id = stId;
+        st.textContent = "@font-face{font-family:'" + fam + "';src:url('" + f.url.replace(/'/g, '') + "');font-display:swap;}";
+        document.head.appendChild(st);
+      }
+    }
+  }
+
+  async function activateAllStageFontGlyphs(stageEl, fontIds) {
+    try {
+      if (!document.fonts || typeof document.fonts.load !== 'function') return;
+      var uniq = Array.from(new Set(Array.from(String((stageEl && stageEl.innerText) || '时光之墨2026').replace(/\s+/g, '')))).join('');
+      var tasks = [];
+      Array.from(new Set((fontIds || []).filter(Boolean))).forEach(function (fid) {
+        if (fid === 'same' || fid === 'inherit_st') return;
+        ensureCloudFontLoaded(fid);
+        var fObj = getFontById(fid);
+        if (!fObj || !fObj.stack) return;
+        var primary = fObj.stack.split(',')[0].trim();
+        tasks.push(document.fonts.load('400 16px ' + primary, uniq).catch(function () {}));
+        tasks.push(document.fonts.load('500 22px ' + primary, uniq).catch(function () {}));
+      });
+      await Promise.race([Promise.all(tasks), new Promise(function (r) { setTimeout(r, 3500); })]);
+      await Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 1000); })]);
+    } catch (_) {}
+  }
+
+  async function addUserFont(shortName, rawUrlOrCode, explicitFam) {
+    var parsed = parseFontCssSnippet(rawUrlOrCode);
+    var url = parsed.url || String(rawUrlOrCode || '').trim();
+    if (!shortName || !url) return null;
+    var id = 'uf_' + Date.now();
+    var fam = explicitFam || parsed.fontFamily || ('IOTCustom_' + id);
+    var item = { id: id, cat: 'custom', short: shortName, name: '自添 · ' + shortName, url: url, fontFamily: fam, stack: "'" + fam.replace(/['"]/g, '') + "', serif", titleWeight: 400, custom: true };
+    userFonts.unshift(item);
+    try { localStorage.setItem('iot_v2_fonts', JSON.stringify(userFonts)); } catch (_) {}
+    await ensureCloudFontLoaded(id);
+    return item;
+  }
+
+  function removeUserFont(id) {
+    userFonts = userFonts.filter(function (f) { return f.id !== id; });
+    try { localStorage.setItem('iot_v2_fonts', JSON.stringify(userFonts)); } catch (_) {}
+  }
+
+  /* 6. IndexedDB 大容量异步数据库（藏笺 / 手账作品 / 合集册 / 本地书本 / 图标缓存） */
+  var DB_NAME = 'InkOfTime_VaultDB';
+  var DB_STORE = 'vault_kv';
+  var dbRef = null;
+  var mem = { vault: [], studios: [], collections: ['默认合集', '高光名场面', '温柔日常'], books: [], customIcons: null };
+
+  function openDB() {
+    return new Promise(function (resolve) {
+      if (dbRef) { resolve(dbRef); return; }
+      if (typeof indexedDB === 'undefined') { resolve(null); return; }
+      try {
+        var req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = function (e) {
+          var db = e.target.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+        };
+        req.onsuccess = function (e) { dbRef = e.target.result; resolve(dbRef); };
+        req.onerror = function () { resolve(null); };
+      } catch (_) { resolve(null); }
+    });
+  }
+
+  function idbGet(key) {
+    return openDB().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        try {
+          var req = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).get(key);
+          req.onsuccess = function () { resolve(req.result === undefined ? null : req.result); };
+          req.onerror = function () { resolve(null); };
+        } catch (_) { resolve(null); }
+      });
+    });
+  }
+
+  function idbPut(key, val) {
+    return openDB().then(function (db) {
+      if (!db) return false;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put(val, key);
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+        } catch (_) { resolve(false); }
+      });
+    });
+  }
+
+  function loadSettings() {
+    var ctx = IOT.getCtx();
+    var ext = (ctx && ctx.extensionSettings && ctx.extensionSettings[IOT.PLUGIN_ID]) || (window.extension_settings && window.extension_settings[IOT.PLUGIN_ID]) || {};
+    var loc = {};
+    try { loc = JSON.parse(localStorage.getItem('iot_v2_settings') || localStorage.getItem('iot_settings_v1') || '{}') || {}; } catch (_) {}
+    IOT.settings = Object.assign({}, DEFAULT_SETTINGS, ext, loc);
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem('iot_v2_settings', JSON.stringify(IOT.settings)); } catch (_) {}
+    try {
+      var ctx = IOT.getCtx();
+      var extRoot = (ctx && ctx.extensionSettings) || window.extension_settings;
+      if (extRoot) {
+        extRoot[IOT.PLUGIN_ID] = Object.assign({}, IOT.settings);
+        if (ctx && typeof ctx.saveSettingsDebounced === 'function') ctx.saveSettingsDebounced();
+        else if (typeof window.saveSettingsDebounced === 'function') window.saveSettingsDebounced();
+      }
+    } catch (_) {}
+  }
+
+  function applyTheme(themeId) {
+    var t = UI_THEMES.find(function (x) { return x.id === themeId; }) || UI_THEMES[0];
+    IOT.settings.theme = t.id;
+    var root = document.getElementById('iot-root');
+    if (root) root.setAttribute('data-iot-theme', t.id);
+    document.documentElement.setAttribute('data-iot-theme', t.id);
+    saveSettings();
+  }
+
+  /* 7. 跨插件 0 Token 直读《心语回响 (HeartEcho)》桥接器 + 直连 LLM */
+  function readHeartEchoMemoryBridge() {
+    var HE = window.HeartEchoCore;
+    if (!HE || typeof HE.getWorkingData !== 'function') {
+      return { available: false, memoryText: '', dynamicMind: '', charBio: '', userBio: '', avatarUrl: '', shelf: {} };
+    }
+    try {
+      var d = HE.getWorkingData();
+      return {
+        available: true,
+        memoryText: HE.buildFormattedPromptBlock ? HE.buildFormattedPromptBlock(d, false, false) : '',
+        dynamicMind: HE.buildDynamicControlBlock ? HE.buildDynamicControlBlock(d, false, false) : '',
+        charBio: HE.getActiveCharacterBaseBio ? HE.getActiveCharacterBaseBio() : '',
+        userBio: HE.getActiveUserPersonaBio ? HE.getActiveUserPersonaBio() : '',
+        avatarUrl: HE.getActiveCharacterAvatarUrl ? HE.getActiveCharacterAvatarUrl() : '',
+        shelf: HE.loadShelf ? HE.loadShelf() : {}
+      };
+    } catch (_) {
+      return { available: false, memoryText: '', dynamicMind: '', charBio: '', userBio: '', avatarUrl: '', shelf: {} };
+    }
+  }
+
+  function getActiveAvatarUrl() {
+    var he = readHeartEchoMemoryBridge();
+    if (he.avatarUrl) return he.avatarUrl;
+    try {
+      var img = document.querySelector('#chat .mes[is_user="false"] .avatar img');
+      if (img && img.src) return img.src;
+    } catch (_) {}
+    return '';
+  }
+
+  async function askLLM(systemPrompt, userContent, imageDataUrl) {
+    var st = IOT.settings || {};
+    var useVision = !!imageDataUrl && !!(st.visionUrl && st.visionKey);
+    var base = String((useVision ? st.visionUrl : st.apiUrl) || '').replace(/\/+$/, '');
+    var key = useVision ? st.visionKey : st.apiKey;
+    var model = (useVision ? st.visionModel : st.apiModel) || 'gpt-4o-mini';
+    if (!base || !key) {
+      IOT.toast('请先在「设置」配置独立 API 地址与密钥');
+      return null;
+    }
+    var userMsg = imageDataUrl
+      ? { role: 'user', content: [{ type: 'text', text: userContent }, { type: 'image_url', image_url: { url: imageDataUrl } }] }
+      : { role: 'user', content: userContent };
+    var endpoints = /\/chat\/completions$/i.test(base) ? [base] : [base + '/chat/completions', base + '/v1/chat/completions'];
+
+    for (var i = 0; i < endpoints.length; i++) {
+      var ctrl = new AbortController();
+      var timer = setTimeout(function () { ctrl.abort(); }, 55000);
+      try {
+        var res = await fetch(endpoints[i], {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+          body: JSON.stringify({ model: model, temperature: 0.85, max_tokens: 900, messages: [{ role: 'system', content: systemPrompt }, userMsg] }),
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        if (!res.ok) continue;
+        var json = await res.json();
+        var text = json && json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content;
+        if (text) return String(text);
+      } catch (_) { clearTimeout(timer); }
+    }
+    IOT.toast('API 请求未响应，请检查接口地址或模型');
+    return null;
+  }
+
+  /* 8. 高清图片压缩 + 原画 PNG 动态 HSL 换色 + 作者一键抠黑底生成 iot_icons.js */
+  function loadImageForCanvas(urlStr) {
+    return new Promise(async function (resolve, reject) {
+      if (!urlStr) { reject(new Error('empty')); return; }
+      var finalSrc = urlStr;
+      if (urlStr.indexOf('data:') !== 0) {
+        try {
+          var res = await fetch(urlStr);
+          if (res.ok) {
+            var blob = await res.blob();
+            finalSrc = await new Promise(function (r2, j2) {
+              var fr = new FileReader();
+              fr.onload = function () { r2(String(fr.result)); };
+              fr.onerror = j2;
+              fr.readAsDataURL(blob);
+            });
+          }
+        } catch (_) {}
+      }
+      var im = new Image();
+      im.onload = function () { resolve(im); };
+      im.onerror = reject;
+      im.src = finalSrc;
+    });
+  }
+
+  function compressVisualFileToDataUrl(file, maxW, quality) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { reject(new Error('no file')); return; }
+      var mw = maxW || 1600, q = quality || 0.94;
+      var reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = reject;
+        img.onload = function () {
+          var w = img.naturalWidth || img.width || 600, h = img.naturalHeight || img.height || 600;
+          if (w > mw) { h = Math.max(32, Math.round(h * (mw / w))); w = mw; }
+          var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          var c2d = cv.getContext('2d');
+          c2d.imageSmoothingEnabled = true; c2d.imageSmoothingQuality = 'high';
+          c2d.drawImage(img, 0, 0, w, h);
+          var isPng = /image\/png/i.test(file.type);
+          resolve(isPng ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', q));
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  var recolorMemo = {};
+  async function recolorPixelIconDataUrl(pngUrl, targetAccentHex) {
+    if (!pngUrl) return '';
+    var key = pngUrl.slice(-48) + '::' + targetAccentHex;
+    if (recolorMemo[key]) return recolorMemo[key];
+    var img = await loadImageForCanvas(pngUrl);
+    var cv = document.createElement('canvas');
+    cv.width = img.naturalWidth || img.width; cv.height = img.naturalHeight || img.height;
+    var ctx = cv.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    var imgData = ctx.getImageData(0, 0, cv.width, cv.height), d = imgData.data;
+    var targetHsl = hexToHsl(targetAccentHex);
+
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 12) continue;
+      var r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+      var max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+      var l = (max + min) / 2;
+      var sat = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+      if (sat < 0.16 || l < 0.08 || l > 0.95) continue;
+      var blendedSat = Math.min(96, Math.round(sat * 100 * 0.65 + targetHsl.s * 0.35));
+      var newHex = hslToHex(targetHsl.h, blendedSat, Math.round(l * 100));
+      var num = parseInt(newHex.slice(1), 16);
+      d[i] = (num >> 16) & 255; d[i + 1] = (num >> 8) & 255; d[i + 2] = num & 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    var out = cv.toDataURL('image/png');
+    recolorMemo[key] = out;
+    return out;
+  }
+
+  /* 作者专用：读取 6 宫格游戏大厅生图，外围泛洪抠除深灰黑卡片底色（保留内部像素黑描边！），生成 iot_icons.js */
+  async function sliceSixGridSpriteSheetToIconsJs(file) {
+    var dataUrl = await compressVisualFileToDataUrl(file, 1200, 0.98);
+    var img = await loadImageForCanvas(dataUrl);
+    var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+    /* 对应 2列×3行游戏大厅生图的 6 个图标艺术区归一化裁剪框 */
+    var boxes = [
+      { id: 'pictionary', x: 0.09, y: 0.135, w: 0.34, h: 0.135 },
+      { id: 'cojournal',  x: 0.57, y: 0.135, w: 0.34, h: 0.135 },
+      { id: 'secret',     x: 0.09, y: 0.388, w: 0.34, h: 0.135 },
+      { id: 'bubble',     x: 0.57, y: 0.388, w: 0.34, h: 0.135 },
+      { id: 'moment',     x: 0.09, y: 0.635, w: 0.34, h: 0.135 },
+      { id: 'fortune',    x: 0.57, y: 0.635, w: 0.34, h: 0.135 }
+    ];
+    var resultAssets = {};
+
+    boxes.forEach(function (bx) {
+      var sx = Math.round(bx.x * W), sy = Math.round(bx.y * H);
+      var sw = Math.round(bx.w * W), sh = Math.round(bx.h * H);
+      var tw = 180, th = Math.round(180 * (sh / Math.max(1, sw)));
+      var cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+      var idata = ctx.getImageData(0, 0, tw, th), px = idata.data;
+      var bgR = px[0], bgG = px[1], bgB = px[2];
+      var visited = new Uint8Array(tw * th);
+      var queue = [];
+      for (var x = 0; x < tw; x++) { queue.push(x, (th - 1) * tw + x); }
+      for (var y = 0; y < th; y++) { queue.push(y * tw, y * tw + tw - 1); }
+
+      while (queue.length) {
+        var idx = queue.pop();
+        if (idx < 0 || idx >= tw * th || visited[idx]) continue;
+        visited[idx] = 1;
+        var p = idx * 4;
+        var diff = Math.abs(px[p] - bgR) + Math.abs(px[p + 1] - bgG) + Math.abs(px[p + 2] - bgB);
+        if (diff <= 46) {
+          px[p + 3] = 0;
+          var cx = idx % tw, cy = Math.floor(idx / tw);
+          if (cx > 0) queue.push(idx - 1);
+          if (cx < tw - 1) queue.push(idx + 1);
+          if (cy > 0) queue.push(idx - tw);
+          if (cy < th - 1) queue.push(idx + tw);
+        }
+      }
+      ctx.putImageData(idata, 0, 0);
+      resultAssets[bx.id] = cv.toDataURL('image/png');
+    });
+
+    mem.customIcons = resultAssets;
+    IOT.iconAssets = resultAssets;
+    await idbPut('custom_icons_v2', resultAssets);
+
+    var jsFileContent = '/* 时光之墨 · 原画像素图标静态包（放入仓库根目录即可全员生效） */\n' +
+      'window.IOT_ICON_ASSETS = ' + JSON.stringify(resultAssets, null, 2) + ';\n';
+    var blob = new Blob([jsFileContent], { type: 'application/javascript' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'iot_icons.js';
+    a.click();
+    return resultAssets;
+  }
+
+  /* 9. 全馆通用：带实时搜索的真悬浮下拉组件（严禁使用原生 <select>） */
+  function createSearchDropdown(options, currentVal, onSelect, placeholder, openUpward) {
+    var wrap = document.createElement('div');
+    wrap.className = 'iot-custom-dd';
+    var curOpt = options.find(function (o) { return String(o.value) === String(currentVal); }) || options[0] || { label: placeholder || '选择', value: '' };
+
+    wrap.innerHTML =
+      '<button type="button" class="iot-custom-dd-btn">' +
+        '<span class="iot-dd-label" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + IOT.esc(curOpt.short || curOpt.label) + '</span>' +
+        IOT.svg('down', 13) +
+      '</button>' +
+      '<div class="iot-custom-dd-list' + (openUpward ? ' is-up' : '') + '">' +
+        (options.length > 6 ? '<input type="text" class="iot-input iot-dd-search" style="height:26px;margin-bottom:4px;width:100%;" placeholder="搜索选项..."/>' : '') +
+        '<div class="iot-dd-items" style="display:flex;flex-direction:column;gap:2px;"></div>' +
+      '</div>';
+
+    var btn = wrap.querySelector('.iot-custom-dd-btn');
+    var list = wrap.querySelector('.iot-custom-dd-list');
+    var itemsBox = wrap.querySelector('.iot-dd-items');
+    var searchInp = wrap.querySelector('.iot-dd-search');
+
+    function renderItems(kw) {
+      var q = String(kw || '').toLowerCase();
+      var matched = options.filter(function (o) { return !q || String(o.label).toLowerCase().indexOf(q) >= 0; });
+      itemsBox.innerHTML = matched.map(function (o) {
+        var on = String(o.value) === String(currentVal) ? ' is-on' : '';
+        var styleAttr = o.fontStack ? (' style="font-family:' + o.fontStack.replace(/"/g, "'") + ';"') : '';
+        return '<button type="button" class="iot-custom-dd-opt' + on + '" data-val="' + IOT.esc(o.value) + '"' + styleAttr + '>' +
+          '<span>' + IOT.esc(o.label) + '</span>' +
+          (o.swatch ? '<span style="width:12px;height:12px;border-radius:50%;background:' + IOT.esc(o.swatch) + ';border:1px solid rgba(255,255,255,0.4);"></span>' : '') +
+        '</button>';
+      }).join('');
+    }
+
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var wasOpen = list.classList.contains('is-open');
+      Array.prototype.forEach.call(document.querySelectorAll('#iot-root .iot-custom-dd-list.is-open'), function (el) { el.classList.remove('is-open'); });
+      if (!wasOpen) {
+        renderItems('');
+        list.classList.add('is-open');
+        if (searchInp) { searchInp.value = ''; searchInp.focus(); }
+      }
+    });
+
+    if (searchInp) {
+      searchInp.addEventListener('click', function (e) { e.stopPropagation(); });
+      searchInp.addEventListener('input', function () { renderItems(searchInp.value); });
+    }
+
+    itemsBox.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var ob = e.target.closest('[data-val]');
+      if (!ob) return;
+      currentVal = ob.getAttribute('data-val');
+      var found = options.find(function (o) { return String(o.value) === String(currentVal); });
+      wrap.querySelector('.iot-dd-label').textContent = found ? (found.short || found.label) : currentVal;
+      list.classList.remove('is-open');
+      if (onSelect) onSelect(currentVal, found);
+    });
+
+    return wrap;
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.iot-custom-dd')) {
+      Array.prototype.forEach.call(document.querySelectorAll('#iot-root .iot-custom-dd-list.is-open'), function (el) { el.classList.remove('is-open'); });
+    }
+  });
+
+  /* 10. 启动与旧版数据无损自动迁移 */
+  async function init() {
+    loadSettings();
+    try {
+      var uf = JSON.parse(localStorage.getItem('iot_v2_fonts') || '[]');
+      if (Array.isArray(uf)) userFonts = uf;
+    } catch (_) {}
+
+    var vItems = await idbGet('items_v1');
+    if (!Array.isArray(vItems)) {
+      try {
+        var oldLs = JSON.parse(localStorage.getItem('iot_vault_v1') || '[]');
+        if (Array.isArray(oldLs) && oldLs.length) {
+          vItems = oldLs;
+          await idbPut('items_v1', vItems);
+          localStorage.removeItem('iot_vault_v1');
+        }
+      } catch (_) {}
+    }
+    mem.vault = Array.isArray(vItems) ? vItems : [];
+    mem.studios = (await idbGet('studios_v2')) || [];
+    mem.collections = (await idbGet('collections_v2')) || mem.collections;
+    mem.books = (await idbGet('books_v2')) || [];
+    mem.customIcons = await idbGet('custom_icons_v2');
+    if (!IOT.iconAssets && mem.customIcons) IOT.iconAssets = mem.customIcons;
+
+    ['chuxia', 'mingchao', 'oldsong', 'kaiti', 'xieyi'].forEach(ensureCloudFontLoaded);
+  }
+
+  IOT.data = {
+    init: init,
+    UI_THEMES: UI_THEMES,
+    BUILTIN_FONTS: BUILTIN_FONTS,
+    PAPER_PALETTES: PAPER_PALETTES,
+    STUDIO_TEMPLATES: STUDIO_TEMPLATES,
+    applyTheme: applyTheme,
+    saveSettings: saveSettings,
+    getAllFonts: getAllFonts,
+    getFontById: getFontById,
+    parseFontCssSnippet: parseFontCssSnippet,
+    ensureCloudFontLoaded: ensureCloudFontLoaded,
+    activateAllStageFontGlyphs: activateAllStageFontGlyphs,
+    addUserFont: addUserFont,
+    removeUserFont: removeUserFont,
+    hexToRgbaStr: hexToRgbaStr,
+    hslToHex: hslToHex,
+    hexToHsl: hexToHsl,
+    buildSmartPaletteFromPaperHex: buildSmartPaletteFromPaperHex,
+    readHeartEchoMemoryBridge: readHeartEchoMemoryBridge,
+    getActiveAvatarUrl: getActiveAvatarUrl,
+    askLLM: askLLM,
+    loadImageForCanvas: loadImageForCanvas,
+    compressVisualFileToDataUrl: compressVisualFileToDataUrl,
+    recolorPixelIconDataUrl: recolorPixelIconDataUrl,
+    sliceSixGridSpriteSheetToIconsJs: sliceSixGridSpriteSheetToIconsJs,
+    createSearchDropdown: createSearchDropdown,
+    getVault: function () { return mem.vault.slice(); },
+    saveVaultAsync: async function (arr) { mem.vault = arr.slice(); return await idbPut('items_v1', mem.vault); },
+    getStudios: function () { return mem.studios.slice(); },
+    saveStudiosAsync: async function (arr) { mem.studios = arr.slice(); return await idbPut('studios_v2', mem.studios); },
+    getCollections: function () { return mem.collections.slice(); },
+    saveCollectionsAsync: async function (arr) { mem.collections = arr.slice(); return await idbPut('collections_v2', mem.collections); },
+    getBooks: function () { return mem.books.slice(); },
+    saveBooksAsync: async function (arr) { mem.books = arr.slice(); return await idbPut('books_v2', mem.books); }
+  };
+
+})();
