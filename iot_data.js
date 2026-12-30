@@ -4,14 +4,14 @@
   var IOT = window.IOT;
   if (!IOT) return;
 
-  /* 1. 界面主题列表与全局设置 */
+  /* 1. 界面主题与全量配置（对齐《心语回响》API/破限/世界书 + Reeden排版 + 听书音乐） */
   var UI_THEMES = [
-    { id: 'dark-mocha',  name: '夜 · 摩卡豆沙', bg: '#211d1c', fg: '#c89693' },
-    { id: 'dark-sakura', name: '夜 · 暗樱墨染', bg: '#1e1a21', fg: '#ff859d' },
-    { id: 'dark-jade',   name: '夜 · 青黛红月', bg: '#142327', fg: '#d65d66' },
-    { id: 'light-paper', name: '日 · 宣纸桃墨', bg: '#f3ede4', fg: '#a84656' },
-    { id: 'light-cloud', name: '日 · 桃粉云白', bg: '#fbf2f5', fg: '#d46682' },
-    { id: 'st-native',   name: '随 · 酒馆原生', bg: '#242429', fg: '#c89693' }
+    { id: 'dark-mocha',  name: '夜 · 摩卡豆沙', bg: '#1f1b1a', fg: '#c89693' },
+    { id: 'dark-sakura', name: '夜 · 暗樱墨染', bg: '#1c1820', fg: '#ff859d' },
+    { id: 'dark-jade',   name: '夜 · 青黛红月', bg: '#132125', fg: '#d65d66' },
+    { id: 'light-paper', name: '日 · 宣纸桃墨', bg: '#f7f2ea', fg: '#a84656' },
+    { id: 'light-cloud', name: '日 · 桃粉云白', bg: '#fff7f9', fg: '#d46682' },
+    { id: 'st-native',   name: '随 · 酒馆原生', bg: '#222227', fg: '#c89693' }
   ];
 
   var DEFAULT_SETTINGS = {
@@ -21,24 +21,68 @@
     fabLeft: null,
     fabTop: null,
     customFabUrl: '',
+    floorBarPos: 'left', // left | right | bottom
     activeBrushId: 'charcoal',
     penColor: '#c89693',
+    recentColors: ['#c89693', '#ff859d', '#cdb4db', '#ffd166', '#7bdff2', '#b2f7ef', '#f5eef0', '#db5e3e'],
+    maskStyle: 'dots',
+    /* 阅读器与 Reeden 偏好 */
     readerPalette: 'warm_book',
     readerFont: 'chuxia',
     readerSize: 16,
     readerLineHeight: 1.9,
     readerMargin: 22,
     readerPageMode: 'scroll',
+    readerFrame: 'none', // none | single | double
+    rdHeaderLeft: 'chapter',
+    rdHeaderRight: 'floor',
+    rdFooterLeft: 'char',
+    rdFooterRight: 'progress',
+    rdQuoteOn: false,
+    rdQuoteFont: 'kaiti',
+    rdQuoteColor: '',
     readerFx: 'none',
+    rdFxColorMode: 'default', // default | accent | custom
+    rdFxCustomColor: '#ff9ebb',
+    activeWallpaperId: '',
+    rdLastKey: '',
+    rdLastChap: 0,
+    rdLastScroll: 0,
+    ttsMode: 'quote', // quote | full
+    ttsRate: 1.0,
+    customMetingApi: '',
+    /* 独立 API 预设、头尾破限与上下文参考（对齐心语回响） */
+    apiPresets: [],
+    activePresetName: '默认配置',
     apiUrl: '',
     apiKey: '',
-    apiModel: 'gpt-4o-mini',
+    apiModel: '',
+    apiStream: false,
+    apiTimeout: 120,
     visionUrl: '',
     visionKey: '',
-    visionModel: 'gpt-4o'
+    visionModel: '',
+    jbHeadOn: false,
+    jbHead: '[System Directive: Fictional Narrative Archiving & Creative Companion Protocol]',
+    jbTailOn: false,
+    jbTail: '',
+    prefillOn: false,
+    prefillText: '',
+    useHeMemory: true,
+    useCharBio: true,
+    useUserBio: true,
+    recentFloors: 8,
+    selectedWorldEntries: [],
+    stripTags: 'thinking, thought, reasoning, status, summary',
+    /* 陪聊桌宠设置 */
+    petOn: false,
+    petMode: 'avatar', // avatar | custom
+    petCustomUrl: '',
+    petScale: 64,
+    petFreq: 90
   };
 
-  /* 2. 22 款精确 stack 云端名家字库 + 分片字形激活器 */
+  /* 2. 22 款精确 stack 云端名家字库 */
   var BUILTIN_FONTS = [
     { id: 'chuxia',   cat: 'song',  short: '初夏明朝',   name: '清瘦宋 · 初夏明朝体', url: 'https://fontsapi.zeoseven.com/272/main/result.css', stack: "'Early Summer Serif VF', 'Noto Serif CJK', serif", titleWeight: 500 },
     { id: 'zhisong',  cat: 'song',  short: '霞鹜新致宋', name: '清瘦宋 · 霞鹜新致宋', url: 'https://fontsapi.zeoseven.com/22/main/result.css',  stack: "'LXGW Neo ZhiSong', 'LXGW ZhiSong CL', serif", titleWeight: 400 },
@@ -57,14 +101,13 @@
     { id: 'jinglong', cat: 'calli', short: '静龙行书',   name: '书法体 · 云峰静龙行书', url: 'https://fontsapi.zeoseven.com/445/main/result.css', stack: "'YunFengJingLongXingShu', cursive, serif", titleWeight: 400 },
     { id: 'feiyun',   cat: 'calli', short: '云峰飞云',   name: '书法体 · 云峰飞云体',   url: 'https://fontsapi.zeoseven.com/446/main/result.css', stack: "'YunFengFeiYunTi', cursive, serif", titleWeight: 400 },
     { id: 'hanchan',  cat: 'calli', short: '云峰寒蝉',   name: '手写体 · 云峰寒蝉体',   url: 'https://fontsapi.zeoseven.com/444/main/result.css', stack: "'YunFengHanChanTi', cursive, serif", titleWeight: 400 },
-    { id: 'en_cormorant', cat: 'en', short: 'EN·画报衬线', name: '西文 · Cormorant 高定衬线', url: 'https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&display=swap', stack: "'Cormorant Garamond', serif", titleWeight: 500 },
-    { id: 'en_cinzel',    cat: 'en', short: 'EN·罗马碑铭', name: '西文 · Cinzel 碑铭大写体',  url: 'https://fonts.loli.net/css2?family=Cinzel:wght@500;600&display=swap', stack: "'Cinzel', serif", titleWeight: 500 },
-    { id: 'en_vibes',     cat: 'en', short: 'EN·钢笔花体', name: '西文 · Great Vibes 连笔花体', url: 'https://fonts.loli.net/css2?family=Great+Vibes&display=swap', stack: "'Great Vibes', cursive, serif", titleWeight: 400 },
+    { id: 'en_cormorant', cat: 'en', short: 'EN·画报衬线', name: '西文 · Cormorant 细衬线', url: 'https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&display=swap', stack: "'Cormorant Garamond', serif", titleWeight: 500 },
+    { id: 'en_cinzel',    cat: 'en', short: 'EN·罗马碑铭', name: '西文 · Cinzel 碑铭大写',  url: 'https://fonts.loli.net/css2?family=Cinzel:wght@500;600&display=swap', stack: "'Cinzel', serif", titleWeight: 500 },
+    { id: 'en_vibes',     cat: 'en', short: 'EN·钢笔花体', name: '西文 · Great Vibes 花体', url: 'https://fonts.loli.net/css2?family=Great+Vibes&display=swap', stack: "'Great Vibes', cursive, serif", titleWeight: 400 },
     { id: 'sans',       cat: 'other', short: '更纱细黑', name: '无衬线 · 更纱现代细黑', url: 'https://fontsapi.zeoseven.com/161/main/result.css', stack: "'Sarasa Gothic SC', 'PingFang SC', sans-serif", titleWeight: 600 },
     { id: 'inherit_st', cat: 'other', short: '跟随酒馆', name: '全局 · 跟随酒馆当前字体', url: '', stack: 'inherit', titleWeight: 600 }
   ];
 
-  /* 3. 12 款高定纸墨色卡 + 手账台高定装帧底板预设 */
   var PAPER_PALETTES = [
     { id: 'kraft_almond',    short: '杏仁牛皮', name: '杏仁牛皮 (#EDDCC4)', bg: '#d8c4a8', paper: '#eddcc4', text: '#382417', sub: '#7d5a44', accent: '#b85228', border: 'rgba(138,92,62,0.28)', mark: 'rgba(184,82,40,0.16)', dark: false },
     { id: 'warm_book',       short: '旧书米白', name: '旧书米白 (#F3EFE6)', bg: '#e2ddd2', paper: '#f3efe6', text: '#262422', sub: '#756e66', accent: '#984b3e', border: 'rgba(117,110,102,0.24)', mark: 'rgba(152,75,62,0.15)', dark: false },
@@ -90,7 +133,7 @@
 
   var userFonts = [];
 
-  /* 4. 颜色数学与智能反差色卡生成器 */
+  /* 3. 色彩数学与三通道可独立覆盖的智能纸墨色板 */
   function hexToRgbaStr(hex, alpha) {
     var clean = String(hex || '#f3efe6').replace('#', '').trim();
     var full = clean.length === 3 ? clean.split('').map(function (c) { return c + c; }).join('') : clean;
@@ -146,9 +189,7 @@
     var subHex = hslToHex(tHsl.h, Math.min(28, tHsl.s * 0.7), isDark ? Math.max(52, tHsl.l - 23) : Math.min(54, tHsl.l + 28));
     var bgHex = hslToHex(info.h, Math.min(95, info.s * 0.92), isDark ? Math.max(3, info.l - 6) : Math.max(8, info.l - 9));
     return {
-      id: (prevCustom && prevCustom.id) || 'custom_live',
-      short: (prevCustom && prevCustom.short) || '自定色',
-      name: (prevCustom && prevCustom.name) || '色环自定纸墨',
+      id: 'custom_live', short: '自定色', name: '色环自定纸墨',
       bg: bgHex, paper: basePaper, text: textHex, sub: subHex, accent: accentHex,
       border: hexToRgbaStr(accentHex, isDark ? 0.29 : 0.24),
       mark: hexToRgbaStr(accentHex, isDark ? 0.20 : 0.15),
@@ -156,21 +197,13 @@
     };
   }
 
-  /* 5. 字库加载与懒人解析 */
-  function getAllFonts() {
-    return BUILTIN_FONTS.concat(userFonts);
-  }
-
-  function getFontById(id) {
-    var all = getAllFonts();
-    return all.find(function (f) { return f.id === id; }) || all[0];
-  }
+  /* 4. 云端字库加载与分片激活 */
+  function getAllFonts() { return BUILTIN_FONTS.concat(userFonts); }
+  function getFontById(id) { return getAllFonts().find(function (f) { return f.id === id; }) || BUILTIN_FONTS[0]; }
 
   function parseFontCssSnippet(raw) {
     var s = String(raw || '').trim();
-    if (/^\d{1,6}$/.test(s)) {
-      return { url: 'https://fontsapi.zeoseven.com/' + s + '/main/result.css', fontFamily: '' };
-    }
+    if (/^\d{1,6}$/.test(s)) return { url: 'https://fontsapi.zeoseven.com/' + s + '/main/result.css', fontFamily: '' };
     var urlM = s.match(/https?:\/\/[^\s'")<>]+/i);
     var famM = s.match(/font-family\s*:\s*['"]?([^;,'"\n}]+)['"]?/i);
     return { url: urlM ? urlM[0] : '', fontFamily: (famM && famM[1]) ? famM[1].trim() : '' };
@@ -182,7 +215,6 @@
     if (!f || !f.url) return;
     var safeId = String(f.id).replace(/[^a-zA-Z0-9_-]/g, '');
     var isCss = /\.css(\?.*)?$/i.test(f.url) || f.url.indexOf('fonts.') >= 0;
-
     if (isCss) {
       var linkId = 'iot-wf-' + safeId;
       if (!document.getElementById(linkId)) {
@@ -191,12 +223,11 @@
         if (f.altUrl) link.onerror = function () { if (link.href !== f.altUrl) link.href = f.altUrl; };
         (document.head || document.documentElement).appendChild(link);
       }
-      if (f.custom && (!f.stack || f.stack.indexOf('IOTCustom_') === 0)) {
+      if (f.custom && (!f.stack || f.stack.indexOf('IOTCustom_') >= 0)) {
         try {
           var res = await fetch(f.url);
           if (res.ok) {
-            var txt = await res.text();
-            var m = txt.match(/font-family\s*:\s*['"]?([^;'"}\n]+)['"]?/i);
+            var m = (await res.text()).match(/font-family\s*:\s*['"]?([^;'"}\n]+)['"]?/i);
             if (m && m[1]) f.stack = "'" + m[1].trim() + "', serif";
           }
         } catch (_) {}
@@ -246,16 +277,12 @@
     return item;
   }
 
-  function removeUserFont(id) {
-    userFonts = userFonts.filter(function (f) { return f.id !== id; });
-    try { localStorage.setItem('iot_v2_fonts', JSON.stringify(userFonts)); } catch (_) {}
-  }
-
-  /* 6. IndexedDB 大容量异步数据库（藏笺 / 手账作品 / 合集册 / 本地书本 / 图标缓存） */
-  var DB_NAME = 'InkOfTime_VaultDB';
-  var DB_STORE = 'vault_kv';
-  var dbRef = null;
-  var mem = { vault: [], studios: [], collections: ['默认合集', '高光名场面', '温柔日常'], books: [], customIcons: null };
+  /* 5. IndexedDB 大容量数据库（藏笺 / 手账 / 合集 / 书籍 / 永久壁纸库 / 常驻歌单库 / 原画图标） */
+  var DB_NAME = 'InkOfTime_VaultDB', DB_STORE = 'vault_kv', dbRef = null;
+  var mem = {
+    vault: [], studios: [], collections: ['默认合集', '高光名场面', '温柔日常'],
+    books: [], wallpapers: [], playlist: [], customIcons: null
+  };
 
   function openDB() {
     return new Promise(function (resolve) {
@@ -263,10 +290,7 @@
       if (typeof indexedDB === 'undefined') { resolve(null); return; }
       try {
         var req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = function (e) {
-          var db = e.target.result;
-          if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
-        };
+        req.onupgradeneeded = function (e) { if (!e.target.result.objectStoreNames.contains(DB_STORE)) e.target.result.createObjectStore(DB_STORE); };
         req.onsuccess = function (e) { dbRef = e.target.result; resolve(dbRef); };
         req.onerror = function () { resolve(null); };
       } catch (_) { resolve(null); }
@@ -304,7 +328,7 @@
     var ctx = IOT.getCtx();
     var ext = (ctx && ctx.extensionSettings && ctx.extensionSettings[IOT.PLUGIN_ID]) || (window.extension_settings && window.extension_settings[IOT.PLUGIN_ID]) || {};
     var loc = {};
-    try { loc = JSON.parse(localStorage.getItem('iot_v2_settings') || localStorage.getItem('iot_settings_v1') || '{}') || {}; } catch (_) {}
+    try { loc = JSON.parse(localStorage.getItem('iot_v2_settings') || '{}') || {}; } catch (_) {}
     IOT.settings = Object.assign({}, DEFAULT_SETTINGS, ext, loc);
   }
 
@@ -330,26 +354,130 @@
     saveSettings();
   }
 
-  /* 7. 跨插件 0 Token 直读《心语回响 (HeartEcho)》桥接器 + 直连 LLM */
+  /* 6. 全局标签剥离 + 心语回响记忆挖取 + 世界书检索 + 酒馆跨角色/跨分支聊天读取 */
+  function cleanTextByStripTags(rawStr, extraTagsStr) {
+    var s = String(rawStr || '');
+    var tagList = String((extraTagsStr !== undefined ? extraTagsStr : (IOT.settings && IOT.settings.stripTags)) || '')
+      .split(/[,，\s]+/).map(function (t) { return t.trim().replace(/^<|>$/g, ''); }).filter(Boolean);
+    tagList.forEach(function (tg) {
+      var safe = tg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      s = s.replace(new RegExp('<' + safe + '(?:\\s[^>]*)?>[\\s\\S]*?<\\/' + safe + '>', 'gi'), '');
+    });
+    s = s.replace(/\[(?:Title\vert{}Seq\vert{}Time\vert{}Loc\vert{}Card\vert{}Quote\vert{}Bg\vert{}Music\vert{}Status)\x7c[^\]]*\]/gi, '');
+    s = s.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '');
+    return s.trim();
+  }
+
+  function getStHeaders() {
+    try {
+      var ctx = IOT.getCtx();
+      if (ctx && typeof ctx.getRequestHeaders === 'function') return ctx.getRequestHeaders();
+      if (typeof window.getRequestHeaders === 'function') return window.getRequestHeaders();
+    } catch (_) {}
+    return { 'Content-Type': 'application/json' };
+  }
+
+  async function fetchStCharactersList() {
+    var ctx = IOT.getCtx();
+    if (ctx && Array.isArray(ctx.characters) && ctx.characters.length) {
+      return ctx.characters.map(function (c, i) { return { idx: i, name: c.name, avatar: c.avatar }; });
+    }
+    try {
+      var res = await fetch('/api/characters/all', { method: 'POST', headers: getStHeaders(), body: '{}' });
+      if (res.ok) {
+        var arr = await res.json();
+        if (Array.isArray(arr)) return arr.map(function (c, i) { return { idx: i, name: c.name, avatar: c.avatar }; });
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  async function fetchStCharacterChats(avatarFileName) {
+    if (!avatarFileName) return [];
+    try {
+      var res = await fetch('/api/characters/chats', {
+        method: 'POST', headers: getStHeaders(),
+        body: JSON.stringify({ avatar_url: avatarFileName })
+      });
+      if (res.ok) {
+        var data = await res.json();
+        var list = Array.isArray(data) ? data : Object.values(data || {});
+        return list.map(function (item) {
+          var fn = typeof item === 'string' ? item : (item.file_name || item.file_id || '');
+          return { fileName: String(fn).replace(/\.jsonl$/i, ''), raw: item };
+        }).filter(function (x) { return !!x.fileName; });
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  async function fetchStBranchMessages(charName, avatarFileName, chatFileName) {
+    try {
+      var res = await fetch('/api/chats/get', {
+        method: 'POST', headers: getStHeaders(),
+        body: JSON.stringify({ ch_name: charName, file_name: String(chatFileName).replace(/\.jsonl$/i, ''), avatar_url: avatarFileName })
+      });
+      if (res.ok) {
+        var arr = await res.json();
+        if (Array.isArray(arr)) return arr.filter(function (m) { return m && (m.mes !== undefined || m.content !== undefined); });
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  async function fetchAllWorldBookEntries() {
+    var entries = [];
+    var ctx = IOT.getCtx();
+    try {
+      var charObj = ctx && ctx.characters && ctx.characterId !== undefined ? ctx.characters[ctx.characterId] : null;
+      var cBook = charObj && charObj.data && charObj.data.character_book;
+      if (cBook && cBook.entries) {
+        var cList = Array.isArray(cBook.entries) ? cBook.entries : Object.values(cBook.entries);
+        cList.forEach(function (e, idx) {
+          if (!e || !e.content) return;
+          entries.push({ uid: 'cb_' + (e.id !== undefined ? e.id : idx), book: '角色自带书', title: e.comment || (Array.isArray(e.keys) ? e.keys.join(',') : '条目#' + idx), content: String(e.content) });
+        });
+      }
+      var worldNames = window.world_names || (ctx && ctx.worldNames) || [];
+      var targetBook = (charObj && charObj.data && charObj.data.extensions && charObj.data.extensions.world) || worldNames[0] || '';
+      if (targetBook) {
+        var res = await fetch('/api/worldinfo/get', { method: 'POST', headers: getStHeaders(), body: JSON.stringify({ name: targetBook }) });
+        if (res.ok) {
+          var wData = await res.json();
+          var wList = wData && wData.entries ? Object.values(wData.entries) : [];
+          wList.forEach(function (e, idx) {
+            if (!e || !e.content) return;
+            entries.push({ uid: 'wb_' + targetBook + '_' + (e.uid !== undefined ? e.uid : idx), book: targetBook, title: e.comment || (Array.isArray(e.key) ? e.key.join(',') : '世界条目#' + idx), content: String(e.content) });
+          });
+        }
+      }
+    } catch (_) {}
+    return entries;
+  }
+
+  function absorbStPresetPrompts() {
+    try {
+      var oai = window.oai_settings || (IOT.getCtx() && IOT.getCtx().chatCompletionSettings);
+      var prompts = oai && Array.isArray(oai.prompts) ? oai.prompts : [];
+      var head = prompts[0] && prompts[0].content ? String(prompts[0].content) : '';
+      var tail = prompts.length > 1 && prompts[prompts.length - 1].content ? String(prompts[prompts.length - 1].content) : '';
+      return { head: head, tail: tail };
+    } catch (_) { return { head: '', tail: '' }; }
+  }
+
   function readHeartEchoMemoryBridge() {
     var HE = window.HeartEchoCore;
-    if (!HE || typeof HE.getWorkingData !== 'function') {
-      return { available: false, memoryText: '', dynamicMind: '', charBio: '', userBio: '', avatarUrl: '', shelf: {} };
-    }
+    if (!HE || typeof HE.getWorkingData !== 'function') return { available: false, memoryText: '', charBio: '', userBio: '', avatarUrl: '' };
     try {
       var d = HE.getWorkingData();
       return {
         available: true,
         memoryText: HE.buildFormattedPromptBlock ? HE.buildFormattedPromptBlock(d, false, false) : '',
-        dynamicMind: HE.buildDynamicControlBlock ? HE.buildDynamicControlBlock(d, false, false) : '',
         charBio: HE.getActiveCharacterBaseBio ? HE.getActiveCharacterBaseBio() : '',
         userBio: HE.getActiveUserPersonaBio ? HE.getActiveUserPersonaBio() : '',
-        avatarUrl: HE.getActiveCharacterAvatarUrl ? HE.getActiveCharacterAvatarUrl() : '',
-        shelf: HE.loadShelf ? HE.loadShelf() : {}
+        avatarUrl: HE.getActiveCharacterAvatarUrl ? HE.getActiveCharacterAvatarUrl() : ''
       };
-    } catch (_) {
-      return { available: false, memoryText: '', dynamicMind: '', charBio: '', userBio: '', avatarUrl: '', shelf: {} };
-    }
+    } catch (_) { return { available: false, memoryText: '', charBio: '', userBio: '', avatarUrl: '' }; }
   }
 
   function getActiveAvatarUrl() {
@@ -362,43 +490,200 @@
     return '';
   }
 
+  async function buildRoleContextBlock() {
+    var st = IOT.settings || {}, ctx = IOT.getCtx(), he = readHeartEchoMemoryBridge();
+    var parts = [];
+    if (st.useCharBio) {
+      var cBio = he.charBio;
+      if (!cBio && ctx && ctx.characters && ctx.characterId !== undefined && ctx.characters[ctx.characterId]) {
+        var ch = ctx.characters[ctx.characterId];
+        cBio = [ch.description, ch.personality, ch.scenario].filter(Boolean).join('\n');
+      }
+      if (cBio) parts.push('【角色人设】：\n' + cBio.slice(0, 1400));
+    }
+    if (st.useUserBio) {
+      var uBio = he.userBio || (window.power_user && window.power_user.persona_description) || '';
+      if (uBio) parts.push('【用户(User)面具】：\n' + uBio.slice(0, 600));
+    }
+    if (st.useHeMemory && he.available && he.memoryText) {
+      parts.push('【心语回响·已总结记忆】：\n' + he.memoryText.slice(0, 1800));
+    }
+    if (Array.isArray(st.selectedWorldEntries) && st.selectedWorldEntries.length) {
+      var wbTxt = st.selectedWorldEntries.map(function (w) { return '· ' + w.title + '：' + String(w.content || '').slice(0, 500); }).join('\n');
+      parts.push('【世界书设定补充】：\n' + wbTxt);
+    }
+    var nFloors = Number(st.recentFloors) || 0;
+    if (nFloors > 0 && ctx && Array.isArray(ctx.chat) && ctx.chat.length) {
+      var slice = ctx.chat.slice(-nFloors).map(function (m) {
+        return (m.name || (m.is_user ? 'User' : IOT.getCharName())) + '：' + cleanTextByStripTags(m.mes || m.content || '').slice(0, 420);
+      }).join('\n');
+      if (slice) parts.push('【最近 ' + nFloors + ' 楼剧情】：\n' + slice);
+    }
+    return parts.join('\n\n');
+  }
+
+  /* 7. 支持模型拉取、头尾破限、预填充与流式保活的直连 LLM */
+  async function fetchModelList(baseUrl, apiKey) {
+    var base = String(baseUrl || '').replace(/\/+$/, '');
+    if (!base || !apiKey) return [];
+    var urls = /\/v1$/i.test(base) ? [base + '/models'] : [base + '/v1/models', base + '/models'];
+    for (var i = 0; i < urls.length; i++) {
+      try {
+        var res = await fetch(urls[i], { headers: { 'Authorization': 'Bearer ' + apiKey } });
+        if (res.ok) {
+          var data = await res.json();
+          var arr = (data && data.data) || [];
+          if (Array.isArray(arr) && arr.length) return arr.map(function (m) { return m.id; }).filter(Boolean);
+        }
+      } catch (_) {}
+    }
+    return [];
+  }
+
   async function askLLM(systemPrompt, userContent, imageDataUrl) {
     var st = IOT.settings || {};
     var useVision = !!imageDataUrl && !!(st.visionUrl && st.visionKey);
     var base = String((useVision ? st.visionUrl : st.apiUrl) || '').replace(/\/+$/, '');
     var key = useVision ? st.visionKey : st.apiKey;
     var model = (useVision ? st.visionModel : st.apiModel) || 'gpt-4o-mini';
-    if (!base || !key) {
-      IOT.toast('请先在「设置」配置独立 API 地址与密钥');
-      return null;
-    }
-    var userMsg = imageDataUrl
+    if (!base || !key) { IOT.toast('请先在总馆「设置」配置 API 地址与 Key'); return null; }
+
+    var msgs = [];
+    if (st.jbHeadOn && st.jbHead) msgs.push({ role: 'system', content: st.jbHead });
+    msgs.push({ role: 'system', content: systemPrompt });
+    msgs.push(imageDataUrl
       ? { role: 'user', content: [{ type: 'text', text: userContent }, { type: 'image_url', image_url: { url: imageDataUrl } }] }
-      : { role: 'user', content: userContent };
+      : { role: 'user', content: userContent }
+    );
+    if (st.jbTailOn && st.jbTail) msgs.push({ role: 'system', content: st.jbTail });
+    if (st.prefillOn && st.prefillText) msgs.push({ role: 'assistant', content: st.prefillText });
+
     var endpoints = /\/chat\/completions$/i.test(base) ? [base] : [base + '/chat/completions', base + '/v1/chat/completions'];
+    var timeoutMs = Math.max(20, Number(st.apiTimeout) || 120) * 1000;
 
     for (var i = 0; i < endpoints.length; i++) {
       var ctrl = new AbortController();
-      var timer = setTimeout(function () { ctrl.abort(); }, 55000);
+      var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
       try {
         var res = await fetch(endpoints[i], {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-          body: JSON.stringify({ model: model, temperature: 0.85, max_tokens: 900, messages: [{ role: 'system', content: systemPrompt }, userMsg] }),
+          body: JSON.stringify({ model: model, temperature: 0.85, stream: !!st.apiStream, messages: msgs }),
           signal: ctrl.signal
         });
         clearTimeout(timer);
         if (!res.ok) continue;
-        var json = await res.json();
-        var text = json && json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content;
-        if (text) return String(text);
+        if (st.apiStream && res.body) {
+          var reader = res.body.getReader(), dec = new TextDecoder(), full = st.prefillOn ? (st.prefillText || '') : '';
+          while (true) {
+            var chunk = await reader.read();
+            if (chunk.done) break;
+            dec.decode(chunk.value, { stream: true }).split('\n').forEach(function (ln) {
+              var s = ln.replace(/^data:\s*/, '').trim();
+              if (!s || s === '[DONE]') return;
+              try {
+                var j = JSON.parse(s);
+                var delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+                if (delta) full += delta;
+              } catch (_) {}
+            });
+          }
+          if (full) return full;
+        } else {
+          var json = await res.json();
+          var txt = json && json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content;
+          if (txt) return (st.prefillOn ? (st.prefillText || '') : '') + String(txt);
+        }
       } catch (_) { clearTimeout(timer); }
     }
-    IOT.toast('API 请求未响应，请检查接口地址或模型');
+    IOT.toast('API 请求失败，请检查模型或网络');
     return null;
   }
 
-  /* 8. 高清图片压缩 + 原画 PNG 动态 HSL 换色 + 作者一键抠黑底生成 iot_icons.js */
+  /* 8. 免找音源：内置 4 线路自动轮询搜歌 + 网易云歌单分享链接直解 + 纯代码零流量白噪音 */
+  var METING_ENDPOINTS = [
+    'https://api.injahow.cn/meting/',
+    'https://meting.qjqq.cn/',
+    'https://api.i-meto.com/meting/api',
+    'https://meting-api.vercel.app/api'
+  ];
+
+  async function queryMetingMultiNode(type, idOrKeyword) {
+    var custom = (IOT.settings && IOT.settings.customMetingApi || '').trim();
+    var nodes = custom ? [custom].concat(METING_ENDPOINTS) : METING_ENDPOINTS;
+    for (var i = 0; i < nodes.length; i++) {
+      var ctrl = new AbortController();
+      var tm = setTimeout(function () { ctrl.abort(); }, 6500);
+      try {
+        var sep = nodes[i].indexOf('?') >= 0 ? '&' : '?';
+        var url = nodes[i] + sep + 'server=netease&type=' + type + '&id=' + encodeURIComponent(idOrKeyword);
+        var res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(tm);
+        if (!res.ok) continue;
+        var list = await res.json();
+        if (Array.isArray(list) && list.length) {
+          return list.map(function (it, idx) {
+            return {
+              id: 'ne_' + Date.now() + '_' + idx,
+              title: it.name || it.title || '未知曲目',
+              artist: it.artist || it.author || '未知歌手',
+              url: it.url || '',
+              pic: it.pic || it.cover || ''
+            };
+          }).filter(function (x) { return !!x.url; });
+        }
+      } catch (_) { clearTimeout(tm); }
+    }
+    return [];
+  }
+
+  async function searchMusicOnline(keyword) {
+    return await queryMetingMultiNode('search', keyword);
+  }
+
+  async function parseMusicLinkOrPlaylist(rawInput) {
+    var s = String(rawInput || '').trim();
+    if (/\.(mp3|flac|wav|ogg|m4a)(\?.*)?$/i.test(s)) {
+      return [{ id: 'url_' + Date.now(), title: decodeURIComponent(s.split('/').pop().split('?')[0]), artist: '直链音频', url: s, pic: '' }];
+    }
+    var plMatch = s.match(/playlist(?:\?id=|\/)(\d+)/i) || (/^\d{6,15}$/.test(s) ? [s, s] : null);
+    if (plMatch && plMatch[1]) return await queryMetingMultiNode('playlist', plMatch[1]);
+    var songMatch = s.match(/song(?:\?id=|\/)(\d+)/i);
+    if (songMatch && songMatch[1]) return await queryMetingMultiNode('song', songMatch[1]);
+    return await queryMetingMultiNode('search', s);
+  }
+
+  /* WebAudio 纯代码零流量氛围白噪音合成器（夜雨 / 篝火 / 潮汐） */
+  var noiseCtx = null, noiseNode = null, activeNoiseKind = '';
+  function toggleAmbientNoise(kind) {
+    if (noiseNode) { try { noiseNode.stop(); noiseNode.disconnect(); } catch (_) {} noiseNode = null; }
+    if (!kind || kind === 'none' || activeNoiseKind === kind) { activeNoiseKind = ''; return ''; }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!noiseCtx) noiseCtx = new AC();
+      if (noiseCtx.state === 'suspended') noiseCtx.resume();
+      var bufSize = noiseCtx.sampleRate * 3;
+      var buf = noiseCtx.createBuffer(1, bufSize, noiseCtx.sampleRate);
+      var out = buf.getChannelData(0), last = 0;
+      for (var i = 0; i < bufSize; i++) {
+        var white = Math.random() * 2 - 1;
+        if (kind === 'ocean') { last = (last + 0.02 * white) / 1.02; out[i] = last * 2.4 * (0.55 + 0.45 * Math.sin(i / (noiseCtx.sampleRate * 0.48))); }
+        else if (kind === 'fire') { last = (last + 0.05 * white) / 1.05; out[i] = last * 1.8 + (Math.random() > 0.9985 ? (Math.random() * 0.55) : 0); }
+        else { last = (last + 0.12 * white) / 1.12; out[i] = last * 1.3; }
+      }
+      var src = noiseCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+      var filter = noiseCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = kind === 'rain' ? 1350 : (kind === 'fire' ? 760 : 420);
+      var gain = noiseCtx.createGain(); gain.gain.value = 0.22;
+      src.connect(filter); filter.connect(gain); gain.connect(noiseCtx.destination);
+      src.start();
+      noiseNode = src; activeNoiseKind = kind;
+      return kind;
+    } catch (_) { activeNoiseKind = ''; return ''; }
+  }
+
+  /* 9. 图片压缩、原画动态换色（含边缘杂线自动净除）与 6 宫格精修打包器 */
   function loadImageForCanvas(urlStr) {
     return new Promise(async function (resolve, reject) {
       if (!urlStr) { reject(new Error('empty')); return; }
@@ -409,18 +694,12 @@
           if (res.ok) {
             var blob = await res.blob();
             finalSrc = await new Promise(function (r2, j2) {
-              var fr = new FileReader();
-              fr.onload = function () { r2(String(fr.result)); };
-              fr.onerror = j2;
-              fr.readAsDataURL(blob);
+              var fr = new FileReader(); fr.onload = function () { r2(String(fr.result)); }; fr.onerror = j2; fr.readAsDataURL(blob);
             });
           }
         } catch (_) {}
       }
-      var im = new Image();
-      im.onload = function () { resolve(im); };
-      im.onerror = reject;
-      im.src = finalSrc;
+      var im = new Image(); im.onload = function () { resolve(im); }; im.onerror = reject; im.src = finalSrc;
     });
   }
 
@@ -440,8 +719,7 @@
           var c2d = cv.getContext('2d');
           c2d.imageSmoothingEnabled = true; c2d.imageSmoothingQuality = 'high';
           c2d.drawImage(img, 0, 0, w, h);
-          var isPng = /image\/png/i.test(file.type);
-          resolve(isPng ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', q));
+          resolve(/image\/png/i.test(file.type) ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', q));
         };
         img.src = String(reader.result || '');
       };
@@ -462,17 +740,22 @@
     var imgData = ctx.getImageData(0, 0, cv.width, cv.height), d = imgData.data;
     var targetHsl = hexToHsl(targetAccentHex);
 
-    for (var i = 0; i < d.length; i += 4) {
-      if (d[i + 3] < 12) continue;
-      var r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
-      var max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
-      var l = (max + min) / 2;
-      var sat = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
-      if (sat < 0.16 || l < 0.08 || l > 0.95) continue;
-      var blendedSat = Math.min(96, Math.round(sat * 100 * 0.65 + targetHsl.s * 0.35));
-      var newHex = hslToHex(targetHsl.h, blendedSat, Math.round(l * 100));
-      var num = parseInt(newHex.slice(1), 16);
-      d[i] = (num >> 16) & 255; d[i + 1] = (num >> 8) & 255; d[i + 2] = num & 255;
+    /* 自动洗净已切图标最外缘 4px 内残留的原图灰框杂线 */
+    var w = cv.width, h = cv.height;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var idx = (y * w + x) * 4;
+        if (d[idx + 3] < 12) continue;
+        if (x < 4 || x >= w - 4 || y < 3 || y >= h - 3) { d[idx + 3] = 0; continue; }
+        var r = d[idx] / 255, g = d[idx + 1] / 255, b = d[idx + 2] / 255;
+        var max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+        var l = (max + min) / 2;
+        var sat = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+        if (sat < 0.16 || l < 0.08 || l > 0.95) continue;
+        var blendedSat = Math.min(96, Math.round(sat * 100 * 0.65 + targetHsl.s * 0.35));
+        var num = parseInt(hslToHex(targetHsl.h, blendedSat, Math.round(l * 100)).slice(1), 16);
+        d[idx] = (num >> 16) & 255; d[idx + 1] = (num >> 8) & 255; d[idx + 2] = num & 255;
+      }
     }
     ctx.putImageData(imgData, 0, 0);
     var out = cv.toDataURL('image/png');
@@ -480,43 +763,37 @@
     return out;
   }
 
-  /* 作者专用：读取 6 宫格游戏大厅生图，外围泛洪抠除深灰黑卡片底色（保留内部像素黑描边！），生成 iot_icons.js */
   async function sliceSixGridSpriteSheetToIconsJs(file) {
-    var dataUrl = await compressVisualFileToDataUrl(file, 1200, 0.98);
+    var dataUrl = await compressVisualFileToDataUrl(file, 1280, 0.98);
     var img = await loadImageForCanvas(dataUrl);
     var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
-    /* 对应 2列×3行游戏大厅生图的 6 个图标艺术区归一化裁剪框 */
+    /* 精修内缩坐标：避开左边缘卡片灰框，并留足第6格幸运占卜顶部星芒高度 */
     var boxes = [
-      { id: 'pictionary', x: 0.09, y: 0.135, w: 0.34, h: 0.135 },
-      { id: 'cojournal',  x: 0.57, y: 0.135, w: 0.34, h: 0.135 },
-      { id: 'secret',     x: 0.09, y: 0.388, w: 0.34, h: 0.135 },
-      { id: 'bubble',     x: 0.57, y: 0.388, w: 0.34, h: 0.135 },
-      { id: 'moment',     x: 0.09, y: 0.635, w: 0.34, h: 0.135 },
-      { id: 'fortune',    x: 0.57, y: 0.635, w: 0.34, h: 0.135 }
+      { id: 'pictionary', x: 0.105, y: 0.132, w: 0.315, h: 0.142 },
+      { id: 'cojournal',  x: 0.580, y: 0.132, w: 0.320, h: 0.142 },
+      { id: 'secret',     x: 0.110, y: 0.384, w: 0.310, h: 0.142 },
+      { id: 'bubble',     x: 0.580, y: 0.384, w: 0.320, h: 0.142 },
+      { id: 'moment',     x: 0.105, y: 0.628, w: 0.315, h: 0.145 },
+      { id: 'fortune',    x: 0.578, y: 0.622, w: 0.325, h: 0.150 }
     ];
     var resultAssets = {};
-
     boxes.forEach(function (bx) {
-      var sx = Math.round(bx.x * W), sy = Math.round(bx.y * H);
-      var sw = Math.round(bx.w * W), sh = Math.round(bx.h * H);
-      var tw = 180, th = Math.round(180 * (sh / Math.max(1, sw)));
+      var sx = Math.round(bx.x * W), sy = Math.round(bx.y * H), sw = Math.round(bx.w * W), sh = Math.round(bx.h * H);
+      var tw = 200, th = Math.round(200 * (sh / Math.max(1, sw)));
       var cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
       var ctx = cv.getContext('2d');
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
       var idata = ctx.getImageData(0, 0, tw, th), px = idata.data;
-      var bgR = px[0], bgG = px[1], bgB = px[2];
-      var visited = new Uint8Array(tw * th);
-      var queue = [];
-      for (var x = 0; x < tw; x++) { queue.push(x, (th - 1) * tw + x); }
-      for (var y = 0; y < th; y++) { queue.push(y * tw, y * tw + tw - 1); }
-
+      var bgR = px[12], bgG = px[13], bgB = px[14];
+      var visited = new Uint8Array(tw * th), queue = [];
+      for (var x = 0; x < tw; x++) queue.push(x, (th - 1) * tw + x);
+      for (var y = 0; y < th; y++) queue.push(y * tw, y * tw + tw - 1);
       while (queue.length) {
         var idx = queue.pop();
         if (idx < 0 || idx >= tw * th || visited[idx]) continue;
         visited[idx] = 1;
         var p = idx * 4;
-        var diff = Math.abs(px[p] - bgR) + Math.abs(px[p + 1] - bgG) + Math.abs(px[p + 2] - bgB);
-        if (diff <= 46) {
+        if (Math.abs(px[p] - bgR) + Math.abs(px[p + 1] - bgG) + Math.abs(px[p + 2] - bgB) <= 52) {
           px[p + 3] = 0;
           var cx = idx % tw, cy = Math.floor(idx / tw);
           if (cx > 0) queue.push(idx - 1);
@@ -531,114 +808,115 @@
 
     mem.customIcons = resultAssets;
     IOT.iconAssets = resultAssets;
+    recolorMemo = {};
     await idbPut('custom_icons_v2', resultAssets);
 
-    var jsFileContent = '/* 时光之墨 · 原画像素图标静态包（放入仓库根目录即可全员生效） */\n' +
-      'window.IOT_ICON_ASSETS = ' + JSON.stringify(resultAssets, null, 2) + ';\n';
-    var blob = new Blob([jsFileContent], { type: 'application/javascript' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'iot_icons.js';
-    a.click();
+    var blob = new Blob(['window.IOT_ICON_ASSETS = ' + JSON.stringify(resultAssets, null, 2) + ';\n'], { type: 'application/javascript' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'iot_icons.js'; a.click();
     return resultAssets;
   }
 
-  /* 9. 全馆通用：带实时搜索的真悬浮下拉组件（严禁使用原生 <select>） */
-  function createSearchDropdown(options, currentVal, onSelect, placeholder, openUpward) {
+  /* 10. ★ 全局 Portal 真悬浮下拉框组件（脱离任何 overflow 容器，100% 必弹不裁切！） */
+  var activeDdOwner = null;
+  function ensurePortalMenu() {
+    var pm = document.getElementById('iot-portal-dd-menu');
+    if (!pm) {
+      pm = document.createElement('div');
+      pm.id = 'iot-portal-dd-menu';
+      document.getElementById('iot-root').appendChild(pm);
+    }
+    return pm;
+  }
+
+  function closePortalMenu() {
+    var pm = document.getElementById('iot-portal-dd-menu');
+    if (pm) pm.classList.remove('is-open');
+    activeDdOwner = null;
+  }
+
+  function createSearchDropdown(options, currentVal, onSelect, placeholder) {
     var wrap = document.createElement('div');
     wrap.className = 'iot-custom-dd';
     var curOpt = options.find(function (o) { return String(o.value) === String(currentVal); }) || options[0] || { label: placeholder || '选择', value: '' };
-
     wrap.innerHTML =
       '<button type="button" class="iot-custom-dd-btn">' +
-        '<span class="iot-dd-label" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + IOT.esc(curOpt.short || curOpt.label) + '</span>' +
-        IOT.svg('down', 13) +
-      '</button>' +
-      '<div class="iot-custom-dd-list' + (openUpward ? ' is-up' : '') + '">' +
-        (options.length > 6 ? '<input type="text" class="iot-input iot-dd-search" style="height:26px;margin-bottom:4px;width:100%;" placeholder="搜索选项..."/>' : '') +
-        '<div class="iot-dd-items" style="display:flex;flex-direction:column;gap:2px;"></div>' +
-      '</div>';
+        '<span class="iot-dd-label" style="overflow:hidden;text-overflow:ellipsis;">' + IOT.esc(curOpt.short || curOpt.label) + '</span>' +
+        IOT.svg('down', 12) +
+      '</button>';
 
     var btn = wrap.querySelector('.iot-custom-dd-btn');
-    var list = wrap.querySelector('.iot-custom-dd-list');
-    var itemsBox = wrap.querySelector('.iot-dd-items');
-    var searchInp = wrap.querySelector('.iot-dd-search');
-
-    function renderItems(kw) {
-      var q = String(kw || '').toLowerCase();
-      var matched = options.filter(function (o) { return !q || String(o.label).toLowerCase().indexOf(q) >= 0; });
-      itemsBox.innerHTML = matched.map(function (o) {
-        var on = String(o.value) === String(currentVal) ? ' is-on' : '';
-        var styleAttr = o.fontStack ? (' style="font-family:' + o.fontStack.replace(/"/g, "'") + ';"') : '';
-        return '<button type="button" class="iot-custom-dd-opt' + on + '" data-val="' + IOT.esc(o.value) + '"' + styleAttr + '>' +
-          '<span>' + IOT.esc(o.label) + '</span>' +
-          (o.swatch ? '<span style="width:12px;height:12px;border-radius:50%;background:' + IOT.esc(o.swatch) + ';border:1px solid rgba(255,255,255,0.4);"></span>' : '') +
-        '</button>';
-      }).join('');
-    }
-
     btn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var wasOpen = list.classList.contains('is-open');
-      Array.prototype.forEach.call(document.querySelectorAll('#iot-root .iot-custom-dd-list.is-open'), function (el) { el.classList.remove('is-open'); });
-      if (!wasOpen) {
-        renderItems('');
-        list.classList.add('is-open');
-        if (searchInp) { searchInp.value = ''; searchInp.focus(); }
+      e.preventDefault(); e.stopPropagation();
+      var pm = ensurePortalMenu();
+      if (pm.classList.contains('is-open') && activeDdOwner === btn) { closePortalMenu(); return; }
+      activeDdOwner = btn;
+
+      pm.innerHTML =
+        (options.length > 6 ? '<input type="text" class="iot-input iot-pdd-q" style="height:28px;width:100%;margin-bottom:4px;flex-shrink:0;" placeholder="🔍 搜索..."/>' : '') +
+        '<div class="iot-pdd-list" style="display:flex;flex-direction:column;gap:2px;overflow-y:auto;"></div>';
+
+      var listBox = pm.querySelector('.iot-pdd-list');
+      var qInp = pm.querySelector('.iot-pdd-q');
+
+      function paintOpts(kw) {
+        var q = String(kw || '').toLowerCase();
+        listBox.innerHTML = options.filter(function (o) { return !q || String(o.label).toLowerCase().indexOf(q) >= 0; }).map(function (o) {
+          var on = String(o.value) === String(currentVal) ? ' is-on' : '';
+          var ff = o.fontStack ? (' style="font-family:' + o.fontStack.replace(/"/g, "'") + ';"') : '';
+          return '<button type="button" class="iot-custom-dd-opt' + on + '" data-pval="' + IOT.esc(o.value) + '"' + ff + '>' +
+            '<span>' + IOT.esc(o.label) + '</span>' +
+            (o.swatch ? '<span style="width:13px;height:13px;border-radius:50%;background:' + IOT.esc(o.swatch) + ';border:1px solid rgba(255,255,255,0.45);flex-shrink:0;"></span>' : '') +
+          '</button>';
+        }).join('');
       }
+      paintOpts('');
+      pm.classList.add('is-open');
+
+      var br = btn.getBoundingClientRect();
+      var mw = Math.max(216, br.width);
+      pm.style.width = mw + 'px';
+      var mh = Math.min(260, pm.offsetHeight || 220);
+      var left = IOT.clamp(br.left, 8, Math.max(8, window.innerWidth - mw - 8));
+      var openUp = (window.innerHeight - br.bottom < mh + 16) && (br.top > mh);
+      pm.style.left = left + 'px';
+      pm.style.top = (openUp ? Math.max(8, br.top - mh - 6) : Math.min(window.innerHeight - mh - 8, br.bottom + 5)) + 'px';
+
+      if (qInp) {
+        qInp.onclick = function (ev) { ev.stopPropagation(); };
+        qInp.oninput = function () { paintOpts(qInp.value); };
+      }
+      listBox.onclick = function (ev) {
+        ev.stopPropagation();
+        var ob = ev.target.closest('[data-pval]');
+        if (!ob) return;
+        currentVal = ob.getAttribute('data-pval');
+        var found = options.find(function (o) { return String(o.value) === String(currentVal); });
+        wrap.querySelector('.iot-dd-label').textContent = found ? (found.short || found.label) : currentVal;
+        closePortalMenu();
+        if (onSelect) onSelect(currentVal, found);
+      };
     });
-
-    if (searchInp) {
-      searchInp.addEventListener('click', function (e) { e.stopPropagation(); });
-      searchInp.addEventListener('input', function () { renderItems(searchInp.value); });
-    }
-
-    itemsBox.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var ob = e.target.closest('[data-val]');
-      if (!ob) return;
-      currentVal = ob.getAttribute('data-val');
-      var found = options.find(function (o) { return String(o.value) === String(currentVal); });
-      wrap.querySelector('.iot-dd-label').textContent = found ? (found.short || found.label) : currentVal;
-      list.classList.remove('is-open');
-      if (onSelect) onSelect(currentVal, found);
-    });
-
     return wrap;
   }
 
   document.addEventListener('click', function (e) {
-    if (!e.target.closest('.iot-custom-dd')) {
-      Array.prototype.forEach.call(document.querySelectorAll('#iot-root .iot-custom-dd-list.is-open'), function (el) { el.classList.remove('is-open'); });
-    }
+    if (!e.target.closest('#iot-portal-dd-menu') && !e.target.closest('.iot-custom-dd-btn')) closePortalMenu();
   });
 
-  /* 10. 启动与旧版数据无损自动迁移 */
   async function init() {
     loadSettings();
     try {
       var uf = JSON.parse(localStorage.getItem('iot_v2_fonts') || '[]');
       if (Array.isArray(uf)) userFonts = uf;
     } catch (_) {}
-
-    var vItems = await idbGet('items_v1');
-    if (!Array.isArray(vItems)) {
-      try {
-        var oldLs = JSON.parse(localStorage.getItem('iot_vault_v1') || '[]');
-        if (Array.isArray(oldLs) && oldLs.length) {
-          vItems = oldLs;
-          await idbPut('items_v1', vItems);
-          localStorage.removeItem('iot_vault_v1');
-        }
-      } catch (_) {}
-    }
-    mem.vault = Array.isArray(vItems) ? vItems : [];
+    mem.vault = (await idbGet('items_v1')) || [];
     mem.studios = (await idbGet('studios_v2')) || [];
     mem.collections = (await idbGet('collections_v2')) || mem.collections;
     mem.books = (await idbGet('books_v2')) || [];
+    mem.wallpapers = (await idbGet('wallpapers_v2')) || [];
+    mem.playlist = (await idbGet('playlist_v2')) || [];
     mem.customIcons = await idbGet('custom_icons_v2');
     if (!IOT.iconAssets && mem.customIcons) IOT.iconAssets = mem.customIcons;
-
     ['chuxia', 'mingchao', 'oldsong', 'kaiti', 'xieyi'].forEach(ensureCloudFontLoaded);
   }
 
@@ -652,31 +930,46 @@
     saveSettings: saveSettings,
     getAllFonts: getAllFonts,
     getFontById: getFontById,
-    parseFontCssSnippet: parseFontCssSnippet,
     ensureCloudFontLoaded: ensureCloudFontLoaded,
     activateAllStageFontGlyphs: activateAllStageFontGlyphs,
     addUserFont: addUserFont,
-    removeUserFont: removeUserFont,
     hexToRgbaStr: hexToRgbaStr,
     hslToHex: hslToHex,
     hexToHsl: hexToHsl,
     buildSmartPaletteFromPaperHex: buildSmartPaletteFromPaperHex,
+    cleanTextByStripTags: cleanTextByStripTags,
+    fetchStCharactersList: fetchStCharactersList,
+    fetchStCharacterChats: fetchStCharacterChats,
+    fetchStBranchMessages: fetchStBranchMessages,
+    fetchAllWorldBookEntries: fetchAllWorldBookEntries,
+    absorbStPresetPrompts: absorbStPresetPrompts,
     readHeartEchoMemoryBridge: readHeartEchoMemoryBridge,
+    buildRoleContextBlock: buildRoleContextBlock,
     getActiveAvatarUrl: getActiveAvatarUrl,
+    fetchModelList: fetchModelList,
     askLLM: askLLM,
+    searchMusicOnline: searchMusicOnline,
+    parseMusicLinkOrPlaylist: parseMusicLinkOrPlaylist,
+    toggleAmbientNoise: toggleAmbientNoise,
+    getActiveNoise: function () { return activeNoiseKind; },
     loadImageForCanvas: loadImageForCanvas,
     compressVisualFileToDataUrl: compressVisualFileToDataUrl,
     recolorPixelIconDataUrl: recolorPixelIconDataUrl,
     sliceSixGridSpriteSheetToIconsJs: sliceSixGridSpriteSheetToIconsJs,
     createSearchDropdown: createSearchDropdown,
+    closePortalMenu: closePortalMenu,
     getVault: function () { return mem.vault.slice(); },
-    saveVaultAsync: async function (arr) { mem.vault = arr.slice(); return await idbPut('items_v1', mem.vault); },
+    saveVaultAsync: async function (a) { mem.vault = a.slice(); return await idbPut('items_v1', mem.vault); },
     getStudios: function () { return mem.studios.slice(); },
-    saveStudiosAsync: async function (arr) { mem.studios = arr.slice(); return await idbPut('studios_v2', mem.studios); },
+    saveStudiosAsync: async function (a) { mem.studios = a.slice(); return await idbPut('studios_v2', mem.studios); },
     getCollections: function () { return mem.collections.slice(); },
-    saveCollectionsAsync: async function (arr) { mem.collections = arr.slice(); return await idbPut('collections_v2', mem.collections); },
+    saveCollectionsAsync: async function (a) { mem.collections = a.slice(); return await idbPut('collections_v2', mem.collections); },
     getBooks: function () { return mem.books.slice(); },
-    saveBooksAsync: async function (arr) { mem.books = arr.slice(); return await idbPut('books_v2', mem.books); }
+    saveBooksAsync: async function (a) { mem.books = a.slice(); return await idbPut('books_v2', mem.books); },
+    getWallpapers: function () { return mem.wallpapers.slice(); },
+    saveWallpapersAsync: async function (a) { mem.wallpapers = a.slice(); return await idbPut('wallpapers_v2', mem.wallpapers); },
+    getPlaylist: function () { return mem.playlist.slice(); },
+    savePlaylistAsync: async function (a) { mem.playlist = a.slice(); return await idbPut('playlist_v2', mem.playlist); }
   };
 
 })();
