@@ -2,13 +2,12 @@
   'use strict';
 
   var PLUGIN_ID = 'ink-of-time';
-  var VERSION = '2.0.0';
+  var VERSION = '2.1.0';
   var AUTHOR = 'stringkilo777';
   var FAB_SIZE = 44;
   var FAB_HIDE = 16;
   var SNAP_ZONE = 14;
 
-  /* 1. 自动探测当前扩展目录 + 无缓存动态模块加载器（彻底告别 TT WebView 旧缓存） */
   function detectExtensionBaseDir() {
     try {
       if (document.currentScript && document.currentScript.src) {
@@ -60,7 +59,6 @@
     });
   }
 
-  /* 2. 基础工具与全套极简线性 SVG 图标库（严禁任何 Emoji 图标） */
   var SVG_MAP = {
     nib: '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.59 7.59"/><circle cx="11" cy="11" r="1.8"/>',
     cursor: '<path d="M4 4l6.8 16.5 2.5-7.2 7.2-2.5z"/>',
@@ -69,11 +67,13 @@
     tape: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v10M17 7v10" stroke-dasharray="2 2"/>',
     eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
     type: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
+    toolbox: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+    eyedropper: '<path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>',
     layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
     book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
     reader: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
-    bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+    bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><path d="M12 7v6M9 10h6"/>',
     folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
     layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>',
     chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
@@ -85,6 +85,7 @@
     plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
     trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     check: '<polyline points="20 6 9 17 4 12"/>',
     close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
     back: '<polyline points="15 18 9 12 15 6"/>',
@@ -99,6 +100,7 @@
     eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>',
     lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
     sparkle: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
@@ -108,7 +110,7 @@
   function svg(name, size) {
     var s = size || 16;
     return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" ' +
-      'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+      'stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' +
       (SVG_MAP[name] || SVG_MAP.nib) + '</svg>';
   }
 
@@ -158,7 +160,6 @@
     return '自由手札';
   }
 
-  /* Toast 悬浮于 38px 顶栏下方，绝不遮挡顶部工具按钮 */
   var toastTimer = null;
   function toast(msg, ms) {
     var el = document.getElementById('iot-toast');
@@ -168,10 +169,9 @@
     el.classList.add('is-show');
     toastTimer = setTimeout(function () {
       el.classList.remove('is-show');
-    }, ms || 2200);
+    }, ms || 2300);
   }
 
-  /* 3. 根容器、悬浮球与三大入口挂载 */
   function getDefaultFabPos() {
     var st = (window.IOT && window.IOT.settings) || { fabSnap: true };
     return {
@@ -216,8 +216,8 @@
     if (!open) { menu.classList.remove('is-open'); return; }
     menu.classList.add('is-open');
     var r = fab.getBoundingClientRect();
-    var mw = menu.offsetWidth || 138;
-    var mh = menu.offsetHeight || 156;
+    var mw = menu.offsetWidth || 144;
+    var mh = menu.offsetHeight || 192;
     var left = r.left > window.innerWidth / 2 ? r.left - mw - 10 : r.right + 10;
     menu.style.left = clamp(left, 8, Math.max(8, window.innerWidth - mw - 8)) + 'px';
     menu.style.top = clamp(r.top + r.height / 2 - mh / 2, 12, Math.max(12, window.innerHeight - mh - 12)) + 'px';
@@ -228,14 +228,16 @@
       var root = document.createElement('div');
       root.id = 'iot-root';
       root.setAttribute('data-iot-theme', 'dark-mocha');
+      /* 补齐完整 5 项快捷菜单：楼层涂鸦 / 收藏楼层 / 沉浸阅读 / 手账创作 / 时光总馆 */
       root.innerHTML =
         '<div id="iot-toast"></div>' +
         '<div id="iot-fab" title="时光之墨"></div>' +
         '<div id="iot-quick-menu">' +
-          '<button type="button" class="iot-q-item" data-qact="floor">' + svg('pen', 15) + '<span>楼层批注</span></button>' +
+          '<button type="button" class="iot-q-item" data-qact="floor">' + svg('pen', 15) + '<span>楼层涂鸦</span></button>' +
+          '<button type="button" class="iot-q-item" data-qact="collect">' + svg('bookmark', 15) + '<span>收藏楼层</span></button>' +
           '<button type="button" class="iot-q-item" data-qact="reader">' + svg('reader', 15) + '<span>沉浸阅读</span></button>' +
           '<button type="button" class="iot-q-item" data-qact="studio">' + svg('layout', 15) + '<span>手账创作</span></button>' +
-          '<button type="button" class="iot-q-item" data-qact="vault">' + svg('book', 15) + '<span>时光藏笺</span></button>' +
+          '<button type="button" class="iot-q-item" data-qact="vault">' + svg('book', 15) + '<span>时光总馆</span></button>' +
         '</div>';
       document.body.appendChild(root);
 
@@ -297,6 +299,7 @@
           toggleQuickMenu(false);
           var act = qb.getAttribute('data-qact');
           if (act === 'floor' && window.IOT.brush) window.IOT.brush.enterFloorMode();
+          else if (act === 'collect' && window.IOT.vault) window.IOT.vault.openFloorCutter();
           else if (act === 'reader' && window.IOT.reader) window.IOT.reader.openReader();
           else if (act === 'studio' && window.IOT.canvas) window.IOT.canvas.openStudio();
           else if (act === 'vault' && window.IOT.vault) window.IOT.vault.openHub('vault');
@@ -330,18 +333,19 @@
       dr.innerHTML =
         '<div class="inline-drawer-toggle inline-drawer-header"><b>时光之墨 · Ink of Time v' + VERSION + '</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>' +
         '<div class="inline-drawer-content" style="padding:8px 0;display:flex;flex-direction:column;gap:6px;">' +
-          '<div id="iot-ext-open-hub" class="menu_button" style="text-align:center;padding:7px;">打开「时光之墨」藏笺总馆</div>' +
+          '<div id="iot-ext-open-hub" class="menu_button" style="text-align:center;padding:7px;">打开「时光之墨」总馆面板</div>' +
+          '<div id="iot-ext-open-cut" class="menu_button" style="text-align:center;padding:7px;">快捷选楼收藏</div>' +
           '<div id="iot-ext-open-rd" class="menu_button" style="text-align:center;padding:7px;">打开「沉浸阅读器」</div>' +
           '<div id="iot-ext-reset-fab" class="menu_button" style="text-align:center;padding:7px;">重置悬浮球位置</div>' +
         '</div>';
       extHost.appendChild(dr);
       dr.querySelector('#iot-ext-open-hub').addEventListener('click', function () { if (window.IOT.vault) window.IOT.vault.openHub('vault'); });
+      dr.querySelector('#iot-ext-open-cut').addEventListener('click', function () { if (window.IOT.vault) window.IOT.vault.openFloorCutter(); });
       dr.querySelector('#iot-ext-open-rd').addEventListener('click', function () { if (window.IOT.reader) window.IOT.reader.openReader(); });
       dr.querySelector('#iot-ext-reset-fab').addEventListener('click', resetFabPos);
     }
   }
 
-  /* 4. 暴露全局模块通信总线 */
   window.IOT = {
     PLUGIN_ID: PLUGIN_ID,
     VERSION: VERSION,
@@ -362,10 +366,10 @@
     brush: null,
     canvas: null,
     reader: null,
-    vault: null
+    vault: null,
+    games: null
   };
 
-  /* 5. 初始化铁律：APP_READY + 轮询兜底 + 幂等 + try/catch */
   var booted = false;
   var pollIv = null;
   var t0 = Date.now();
@@ -390,11 +394,13 @@
       await loadModuleNoCache('iot_brush.js', false);
       await loadModuleNoCache('iot_canvas.js', false);
       await loadModuleNoCache('iot_reader.js', false);
+      await loadModuleNoCache('iot_games.js', false);
       await loadModuleNoCache('iot_vault.js', false);
 
       if (window.IOT.brush && window.IOT.brush.init) window.IOT.brush.init();
       if (window.IOT.canvas && window.IOT.canvas.init) window.IOT.canvas.init();
       if (window.IOT.reader && window.IOT.reader.init) window.IOT.reader.init();
+      if (window.IOT.games && window.IOT.games.init) window.IOT.games.init();
       if (window.IOT.vault && window.IOT.vault.init) window.IOT.vault.init();
 
       setTimeout(mountRootAndEntries, 1600);
