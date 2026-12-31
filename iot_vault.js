@@ -12,26 +12,39 @@
     return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
 
+  /* 使用 anyColorToHex 解析浏览器计算出的 rgb(...)，解决跟随酒馆蓝色主题图标退回粉色的问题 */
   function getCurrentThemeAccent() {
     try {
-      var col = window.getComputedStyle(document.getElementById('iot-root')).getPropertyValue('--iot-accent').trim();
-      if (col && col.indexOf('#') === 0) return col;
+      var root = document.getElementById('iot-root');
+      if (root) {
+        var probe = document.createElement('span');
+        probe.style.cssText = 'position:absolute;color:var(--iot-accent);pointer-events:none;opacity:0;';
+        root.appendChild(probe);
+        var computed = window.getComputedStyle(probe).color;
+        probe.remove();
+        if (computed) return IOT.data.anyColorToHex(computed, '#d9b382');
+      }
     } catch (_) {}
-    return '#c89693';
+    return '#d9b382';
+  }
+
+  function renderCheckBoxSvg(checked) {
+    return checked
+      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="var(--iot-accent)" stroke="var(--iot-accent-text)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:3px;"><rect x="3" y="3" width="18" height="18" rx="4" stroke="var(--iot-accent)"/><polyline points="8 12.5 11 15.5 16.5 9.5"/></svg>'
+      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--iot-text-sub)" stroke-width="1.8" style="flex-shrink:0;margin-top:3px;opacity:0.7;"><rect x="3" y="3" width="18" height="18" rx="4"/></svg>';
   }
 
   function splitParasWithTagFilter(rawStr, activeTagsArr, stripDetails) {
-    var s = IOT.data.cleanTextByStripTags(rawStr, (activeTagsArr || []).join(','));
+    var s = (activeTagsArr && activeTagsArr.length) ? IOT.data.cleanTextByStripTags(rawStr, activeTagsArr.join(',')) : String(rawStr || '');
     if (stripDetails) s = s.replace(/<details[\s\S]*?<\/details>/gi, '');
-    s = s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '');
+    s = s.replace(/```html[\s\S]*?```/gi, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '');
     return s.split(/\r?\n/).map(function (ln) { return ln.trim(); }).filter(Boolean);
   }
 
   function mountFrozenDoodleFloor(outerEl, innerEl, savedBaseWidth) {
     if (!outerEl || !innerEl || !savedBaseWidth) return;
     var apply = function () {
-      var curW = outerEl.clientWidth || savedBaseWidth;
-      var ratio = curW / savedBaseWidth;
+      var curW = outerEl.clientWidth || savedBaseWidth, ratio = curW / savedBaseWidth;
       innerEl.style.width = savedBaseWidth + 'px';
       innerEl.style.transformOrigin = 'top left';
       innerEl.style.transform = 'scale(' + ratio.toFixed(4) + ')';
@@ -50,33 +63,44 @@
     }
     return m;
   }
-
   function closeModalBox() { var m = document.getElementById('iot-hub-submodal'); if (m) { m.style.display = 'none'; m.innerHTML = ''; } }
   function showImageModal(pngUrl, titleStr) { if (IOT.canvas && IOT.canvas.showExportPreviewModal) IOT.canvas.showExportPreviewModal(pngUrl, titleStr); }
 
-  function captureLiveOrFormattedHtml(msg, mid) {
-    var domText = document.querySelector('#chat .mes[mesid="' + mid + '"] .mes_text');
-    if (domText) {
+  function captureFullUnstrippedHtml(msg, mid, stripForCard) {
+    var raw = String((msg && (msg.mes || msg.content)) || '');
+    var domMes = document.querySelector('#chat .mes[mesid="' + mid + '"]');
+    var domText = domMes && domMes.querySelector('.mes_text');
+    if (domText && !stripForCard) {
       var liveW = Math.round(domText.getBoundingClientRect().width || domText.clientWidth || 360);
       var cl = domText.cloneNode(true);
       Array.prototype.forEach.call(cl.querySelectorAll('.iot-floor-canvas,.iot-washi-layer,.iot-fnote-layer'), function (n) { n.remove(); });
       var lfs = domText.querySelectorAll('iframe'), cfs = cl.querySelectorAll('iframe');
       for (var i = 0; i < Math.min(lfs.length, cfs.length); i++) {
+        var lh = Math.max(150, Math.round(lfs[i].getBoundingClientRect().height || 240));
+        cfs[i].style.width = '100%'; cfs[i].style.minHeight = lh + 'px'; cfs[i].style.border = '0';
         try {
           var doc = lfs[i].contentDocument;
-          if (doc && doc.documentElement && doc.body && doc.body.innerHTML.trim()) cfs[i].setAttribute('srcdoc', doc.documentElement.outerHTML);
+          if (doc && doc.documentElement && doc.body && doc.body.innerHTML.trim()) { cfs[i].removeAttribute('src'); cfs[i].setAttribute('srcdoc', doc.documentElement.outerHTML); }
         } catch (_) {}
       }
-      return { html: cl.innerHTML.slice(0, 110000), width: liveW };
+      /* 若原楼存在独立 .mes_reasoning 思维链块，一并拼在顶部折叠框里完整带走 */
+      var cotPre = '';
+      var cotMatch = raw.match(/<(think|thinking|reasoning|thought)\b[^>]*>([\s\S]*?)<\/\1>/i);
+      var extraCot = (msg && msg.extra && msg.extra.reasoning) ? String(msg.extra.reasoning) : (cotMatch ? cotMatch[2] : '');
+      if (extraCot && cl.innerHTML.indexOf(extraCot.slice(0, 20)) < 0) {
+        cotPre = '<details style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,0.25);border:1px dashed var(--iot-border);font-size:12px;"><summary style="cursor:pointer;color:var(--iot-accent);">展开思维链 (随整楼完整保存)</summary><div style="white-space:pre-wrap;margin-top:6px;opacity:0.85;">' + IOT.esc(extraCot.trim()) + '</div></details>';
+      }
+      return { html: (cotPre + cl.innerHTML).slice(0, 130000), width: liveW };
     }
-    var raw = String((msg && (msg.mes || msg.content)) || ''), fmt = raw;
+    var src = stripForCard ? IOT.data.cleanTextByStripTags(raw) : raw;
+    var fmt = src;
     if (typeof window.messageFormatting === 'function') {
-      try { fmt = window.messageFormatting(raw, msg.name, false, !!msg.is_user, Number(mid)); } catch (_) {}
+      try { fmt = window.messageFormatting(src, msg.name, false, !!msg.is_user, Number(mid)); } catch (_) {}
     }
-    return { html: fmt.slice(0, 110000), width: 360 };
+    return { html: fmt.slice(0, 130000), width: 360 };
   }
 
-  /* 1. 全新清爽两步式收藏台：① 先跨楼选楼层 -> ② 选「完整原楼重Roll存档」或「胶囊标签自选过滤+选段」 */
+  /* 1. 前置打勾清单式选楼与选段器（整楼收藏支持“一字不去掉”完整带走思维链/状态栏/尾部功能） */
   function openFloorCutter(initMid, defaultAttachDoodle) {
     var ctx = IOT.getCtx(), chat = (ctx && Array.isArray(ctx.chat)) ? ctx.chat : [];
     if (!chat.length) { IOT.toast('当前未打开有效聊天会话'); return; }
@@ -86,12 +110,13 @@
     if (initMid !== undefined) selectedMids[IOT.clamp(Number(initMid) || 0, 0, chat.length - 1)] = true;
     else selectedMids[chat.length - 1] = true;
 
-    var saveMode = defaultAttachDoodle ? 'full' : 'excerpt'; // full=完整原楼(含尾部功能/涂鸦) | excerpt=选段摘录
+    var saveMode = defaultAttachDoodle ? 'full' : 'excerpt';
+    var fullStripTags = false; // 默认 false：一字不去掉，完整保留思维链、状态栏与尾部功能！
     var attachDoodle = defaultAttachDoodle !== false;
     var editTextMode = false;
     var baseTags = String((IOT.settings && IOT.settings.stripTags) || 'thinking, thought, reasoning, status').split(/[,，\s]+/).filter(Boolean);
     var activeTagMap = {}; baseTags.forEach(function (t) { activeTagMap[t] = true; });
-    var stripDetailsFold = true;
+    var stripDetailsFold = false;
     var paras = [], pickedParas = {}, selectedCol = IOT.data.getCollections()[0] || '默认合集';
 
     var mBox = ensureModalBox(); mBox.style.display = 'flex';
@@ -105,7 +130,7 @@
       var mid = getPrimaryMid(), msg = chat[mid] || {};
       var tagsOn = Object.keys(activeTagMap).filter(function (k) { return activeTagMap[k]; });
       paras = splitParasWithTagFilter(msg.mes || msg.content || '', tagsOn, stripDetailsFold);
-      if (!paras.length) paras = ['（本楼为纯前端卡片或已全部过滤，建议切至「完整原楼存档」）'];
+      if (!paras.length) paras = ['（本楼为富文本卡片，建议切至左侧「整楼完整带走」）'];
       pickedParas = {};
     }
     if (step === 2) rebuildExcerptParas();
@@ -119,58 +144,51 @@
 
         mBox.innerHTML =
           '<div style="width:100%;max-width:520px;max-height:88vh;background:var(--iot-bg);border:1px solid var(--iot-border-strong);border-radius:16px;box-shadow:var(--iot-shadow);display:flex;flex-direction:column;overflow:hidden;">' +
-            '<div class="iot-topbar-38"><span style="font-size:13px;font-weight:700;color:var(--iot-accent);">第 1 步 · 选择要收藏的楼层（支持跨楼多选）</span><button type="button" class="iot-ic-btn" id="iot-wz-x">' + IOT.svg('close', 15) + '</button></div>' +
-            '<div style="padding:12px;display:flex;flex-direction:column;gap:9px;flex:1;overflow-y:auto;">' +
-              '<div style="display:flex;gap:6px;"><input type="text" class="iot-input" id="iot-wz-range" style="flex:1;" placeholder="输楼层号或区间添加 (如: 12 或 15-18, 22)"/><button type="button" class="iot-btn" id="iot-wz-addrange">勾选</button></div>' +
-              '<div style="font-size:11.5px;color:var(--iot-text-sub);display:flex;justify-content:space-between;"><span>点选下方楼层（已选 <b style="color:var(--iot-accent);">' + midsArr.length + '</b> 层）：</span><button type="button" class="iot-btn" id="iot-wz-clr" style="height:22px;font-size:11px;">清空选择</button></div>' +
-              '<div id="iot-wz-flist" style="display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;">' +
-                recentList.map(function (mIdx) {
-                  var m = chat[mIdx], on = !!selectedMids[mIdx];
-                  var hasInk = !!(IOT.brush && IOT.brush.getFloorData(mIdx));
-                  var preview = String(m.mes || m.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 62);
-                  return '<div data-fpick="' + mIdx + '" style="padding:9px 11px;border-radius:10px;cursor:pointer;background:' + (on ? 'var(--iot-accent-soft)' : 'var(--iot-card)') + ';border:1.5px solid ' + (on ? 'var(--iot-accent)' : 'var(--iot-border)') + ';display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
-                    '<div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;color:var(--iot-accent);">' + (on ? '✓ ' : '') + '#' + mIdx + '楼 · ' + IOT.esc(m.name || (m.is_user ? '我' : IOT.getCharName())) + (hasInk ? ' · [含手绘/字签]' : '') + '</div>' +
+            '<div class="iot-topbar-38"><span style="font-size:13px;font-weight:700;color:var(--iot-accent);">选择楼层（支持跨楼打勾多选）</span><button type="button" class="iot-ic-btn" id="iot-wz-x">' + IOT.svg('close', 15) + '</button></div>' +
+            '<div style="padding:12px;display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto;">' +
+              '<div style="display:flex;gap:6px;"><input type="text" class="iot-input" id="iot-wz-range" style="flex:1;" placeholder="输楼层号或区间快速打勾 (如: 12 或 15-18)"/><button type="button" class="iot-btn" id="iot-wz-addrange">打勾</button><button type="button" class="iot-btn" id="iot-wz-clr">清空</button></div>' +
+              '<div id="iot-wz-flist" style="border:1px solid var(--iot-border);border-radius:10px;background:var(--iot-card);max-height:48vh;overflow-y:auto;">' +
+                recentList.map(function (mIdx, rIdx) {
+                  var m = chat[mIdx], on = !!selectedMids[mIdx], hasInk = !!(IOT.brush && IOT.brush.getFloorData(mIdx));
+                  var preview = String(m.mes || m.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 58);
+                  return '<div data-fpick="' + mIdx + '" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;cursor:pointer;' + (rIdx > 0 ? 'border-top:1px solid var(--iot-border);' : '') + 'background:' + (on ? 'var(--iot-accent-soft)' : 'transparent') + ';">' +
+                    renderCheckBoxSvg(on) +
+                    '<div style="min-width:0;flex:1;"><div style="font-size:12.5px;font-weight:700;color:' + (on ? 'var(--iot-accent)' : 'var(--iot-text)') + ';">#' + mIdx + ' 楼 · ' + IOT.esc(m.name || (m.is_user ? '我' : IOT.getCharName())) + (hasInk ? ' · [含涂鸦]' : '') + '</div>' +
                     '<div style="font-size:12px;color:var(--iot-text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;">' + IOT.esc(preview || '（富文本卡片楼层）') + '</div></div></div>';
                 }).join('') +
               '</div></div>' +
             '<div style="padding:10px 12px;background:var(--iot-panel);border-top:1px solid var(--iot-border);display:flex;justify-content:space-between;gap:8px;">' +
-              '<button type="button" class="iot-btn" id="iot-wz-batchfull" style="flex:1;">直接原楼完整存档 (' + midsArr.length + '层)</button>' +
-              '<button type="button" class="iot-btn is-primary" id="iot-wz-next" style="flex:1;">下一步 · 选段或精修 →</button></div></div>';
+              '<button type="button" class="iot-btn" id="iot-wz-batchfull" style="flex:1;">整楼一字不删直接存 (' + midsArr.length + '层)</button>' +
+              '<button type="button" class="iot-btn is-primary" id="iot-wz-next" style="flex:1;">下一步 · 选段或设置 →</button></div></div>';
 
         mBox.querySelector('#iot-wz-x').onclick = closeModalBox;
         mBox.querySelector('#iot-wz-clr').onclick = function () { selectedMids = {}; paintWizard(); };
         mBox.querySelector('#iot-wz-addrange').onclick = function () {
-          var raw = mBox.querySelector('#iot-wz-range').value;
-          raw.split(/[,，\s]+/).forEach(function (part) {
+          mBox.querySelector('#iot-wz-range').value.split(/[,，\s]+/).forEach(function (part) {
             var seg = part.split('-');
             if (seg.length === 2) {
               var a = Math.max(0, parseInt(seg[0], 10)), b = Math.min(chat.length - 1, parseInt(seg[1], 10));
               for (var k = Math.min(a, b); k <= Math.max(a, b); k++) if (!isNaN(k)) selectedMids[k] = true;
-            } else {
-              var n = parseInt(part, 10);
-              if (!isNaN(n) && n >= 0 && n < chat.length) selectedMids[n] = true;
-            }
+            } else { var n = parseInt(part, 10); if (!isNaN(n) && n >= 0 && n < chat.length) selectedMids[n] = true; }
           });
           paintWizard();
         };
         mBox.querySelector('#iot-wz-flist').onclick = function (e) {
           var row = e.target.closest('[data-fpick]'); if (!row) return;
-          var idx = Number(row.getAttribute('data-fpick'));
-          selectedMids[idx] = !selectedMids[idx]; paintWizard();
+          var idx = Number(row.getAttribute('data-fpick')); selectedMids[idx] = !selectedMids[idx]; paintWizard();
         };
         mBox.querySelector('#iot-wz-batchfull').onclick = async function () {
-          if (!midsArr.length) { IOT.toast('请至少勾选 1 个楼层'); return; }
-          await commitFullFloorsSave(midsArr, selectedCol, '', [], true);
+          if (!midsArr.length) { IOT.toast('请至少打勾 1 个楼层'); return; }
+          await commitFullFloorsSave(midsArr, selectedCol, '', [], true, false, '');
         };
         mBox.querySelector('#iot-wz-next').onclick = function () {
-          if (!midsArr.length) { IOT.toast('请至少勾选 1 个楼层'); return; }
+          if (!midsArr.length) { IOT.toast('请至少打勾 1 个楼层'); return; }
           if (midsArr.length > 1) saveMode = 'full';
           step = 2; rebuildExcerptParas(); paintWizard();
         };
         return;
       }
 
-      /* 第 2 步：完整重 Roll 存档 ⇄ 自选胶囊过滤选段 */
       var pMid = getPrimaryMid(), fData = IOT.brush ? IOT.brush.getFloorData(pMid) : null;
       var hasInk2 = !!(fData && ((fData.strokes && fData.strokes.length) || (fData.tapes && fData.tapes.length) || (fData.notes && fData.notes.length)));
       var keptParas = paras.filter(function (_, i) { return !!pickedParas[i]; });
@@ -178,51 +196,51 @@
       mBox.innerHTML =
         '<div style="width:100%;max-width:540px;max-height:91vh;background:var(--iot-bg);border:1px solid var(--iot-border-strong);border-radius:16px;box-shadow:var(--iot-shadow);display:flex;flex-direction:column;overflow:hidden;">' +
           '<div class="iot-topbar-38">' +
-            '<div style="display:flex;align-items:center;gap:5px;"><button type="button" class="iot-btn" id="iot-wz-back" style="height:25px;padding:0 7px;">← 换楼层</button><span style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">已选 #' + midsArr.join(', #') + ' 楼</span></div>' +
+            '<div style="display:flex;align-items:center;gap:5px;"><button type="button" class="iot-btn" id="iot-wz-back" style="height:25px;padding:0 7px;">← 重选楼层</button><span style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">#' + midsArr.join(', #') + ' 楼</span></div>' +
             '<button type="button" class="iot-ic-btn" id="iot-wz-x2">' + IOT.svg('close', 15) + '</button></div>' +
 
           '<div style="padding:12px;display:flex;flex-direction:column;gap:9px;flex:1;overflow-y:auto;">' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--iot-input-bg);padding:4px;border-radius:10px;">' +
-              '<button type="button" class="iot-btn' + (saveMode === 'full' ? ' is-primary' : '') + '" id="iot-sm-full" style="border:0;">完整原楼存档 (带尾部/重Roll)</button>' +
-              '<button type="button" class="iot-btn' + (saveMode === 'excerpt' ? ' is-primary' : '') + '" id="iot-sm-exc" style="border:0;">纯净选段 / 自由摘句</button></div>' +
+              '<button type="button" class="iot-btn' + (saveMode === 'full' ? ' is-primary' : '') + '" id="iot-sm-full" style="border:0;">整楼完整带走 (重Roll存档)</button>' +
+              '<button type="button" class="iot-btn' + (saveMode === 'excerpt' ? ' is-primary' : '') + '" id="iot-sm-exc" style="border:0;">按段打勾节选</button></div>' +
 
             (saveMode === 'full' ? (
-              '<div style="padding:12px;border-radius:10px;background:var(--iot-card);border:1px solid var(--iot-border);font-size:12.5px;line-height:1.7;color:var(--iot-text);">' +
-                '<div style="font-weight:700;color:var(--iot-accent);margin-bottom:4px;">完整原貌归档说明（已选 ' + midsArr.length + ' 层）：</div>' +
-                '<div>· <b>零删减</b>：完整保留原楼层源码、底部状态栏与折叠小剧场等全部尾部功能，在总馆可原貌点开阅览，重 roll 后可一键无滑动页导回原楼层。</div>' +
-                (hasInk2 ? ('<label style="display:flex;align-items:center;gap:6px;margin-top:8px;padding:6px 8px;border-radius:6px;background:var(--iot-accent-soft);color:var(--iot-accent);cursor:pointer;"><input type="checkbox" id="iot-full-ink" ' + (attachDoodle ? 'checked' : '') + '/><span>同步定格本楼的手绘笔迹、和纸遮罩与 T 文字签</span></label>') : '') +
+              '<div style="padding:12px;border-radius:10px;background:var(--iot-card);border:1px solid var(--iot-border);display:flex;flex-direction:column;gap:8px;font-size:12.5px;">' +
+                '<label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">' +
+                  '<input type="radio" name="iot_full_opt" id="iot-fo-raw" ' + (!fullStripTags ? 'checked' : '') + ' style="margin-top:3px;"/>' +
+                  '<div><b>一字不删 · 完完整整带走（推荐重 Roll 使用）</b><div style="font-size:11.5px;color:var(--iot-text-sub);">原封不动保留思维链、状态栏与全部尾部折叠小剧场，随时 1:1 完整导回原楼层。</div></div></label>' +
+                '<label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;padding-top:6px;border-top:1px dashed var(--iot-border);">' +
+                  '<input type="radio" name="iot_full_opt" id="iot-fo-clean" ' + (fullStripTags ? 'checked' : '') + ' style="margin-top:3px;"/>' +
+                  '<div><b>去掉思维链等杂项标签收藏</b><div style="font-size:11.5px;color:var(--iot-text-sub);">按设置剥离标签，仅保存干净的正文展示效果。</div></div></label>' +
+                (hasInk2 ? ('<label style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;background:var(--iot-accent-soft);color:var(--iot-accent);cursor:pointer;"><input type="checkbox" id="iot-full-ink" ' + (attachDoodle ? 'checked' : '') + '/><span>一并带走本楼手绘笔迹、遮罩与 T 文字签</span></label>') : '') +
               '</div>'
             ) : (
-              /* 自选过滤标签小胶囊 + 清爽点选段落 */
-              '<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:7px 9px;border-radius:8px;background:var(--iot-card);border:1px solid var(--iot-border);">' +
-                '<span style="font-size:11px;color:var(--iot-text-sub);">点亮要过滤的标签：</span>' +
+              /* ★ 清爽书卷列表：每段左侧前置独立打勾框 ☐ / ☑，无杂乱花哨边框！ */
+              '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px;color:var(--iot-text-sub);">' +
+                '<span>过滤标签：</span>' +
                 Object.keys(activeTagMap).map(function (tg) {
-                  var on = !!activeTagMap[tg];
-                  return '<button type="button" class="iot-btn' + (on ? ' is-primary' : '') + '" data-tgl-tag="' + IOT.esc(tg) + '" style="height:22px;padding:0 7px;font-size:11px;">' + IOT.esc(tg) + '</button>';
+                  return '<button type="button" class="iot-btn' + (activeTagMap[tg] ? ' is-primary' : '') + '" data-tgl-tag="' + IOT.esc(tg) + '" style="height:21px;padding:0 6px;font-size:10.5px;">' + IOT.esc(tg) + '</button>';
                 }).join('') +
-                '<button type="button" class="iot-btn' + (stripDetailsFold ? ' is-primary' : '') + '" id="iot-tgl-det" style="height:22px;padding:0 7px;font-size:11px;">折叠小剧场</button>' +
-                '<input type="text" class="iot-input" id="iot-add-tag" style="width:78px;height:22px;font-size:11px;padding:0 5px;" placeholder="+新标签回车"/>' +
-              '</div>' +
-              '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--iot-text-sub);">' +
-                '<span>已点选 <b style="color:var(--iot-accent);">' + keptParas.length + '</b> / ' + paras.length + ' 段</span>' +
-                '<div style="display:flex;gap:5px;">' +
-                  '<button type="button" class="iot-btn" id="iot-exc-all" style="height:23px;font-size:11px;">全选</button>' +
-                  '<button type="button" class="iot-btn" id="iot-exc-Mode" style="height:23px;font-size:11px;">' + (editTextMode ? '回点选卡片' : '手改/裁句子') + '</button>' +
-                '</div></div>' +
+                '<button type="button" class="iot-btn' + (stripDetailsFold ? ' is-primary' : '') + '" id="iot-tgl-det" style="height:21px;padding:0 6px;font-size:10.5px;">去details</button>' +
+                '<span style="margin-left:auto;display:flex;gap:4px;">' +
+                  '<button type="button" class="iot-btn" id="iot-exc-all" style="height:21px;padding:0 6px;font-size:10.5px;">全勾</button>' +
+                  '<button type="button" class="iot-btn" id="iot-exc-Mode" style="height:21px;padding:0 6px;font-size:10.5px;">' + (editTextMode ? '回打勾列表' : '手改文字') + '</button></span></div>' +
+
               (!editTextMode ? (
-                '<div id="iot-exc-plist" style="display:flex;flex-direction:column;gap:6px;max-height:32vh;overflow-y:auto;">' +
+                '<div id="iot-exc-plist" style="border:1px solid var(--iot-border);border-radius:10px;background:var(--iot-card);max-height:34vh;overflow-y:auto;">' +
                   paras.map(function (p, idx) {
                     var on = !!pickedParas[idx];
-                    return '<div data-pidx="' + idx + '" style="padding:9px 11px;border-radius:9px;cursor:pointer;font-size:13px;line-height:1.68;background:' + (on ? 'var(--iot-accent-soft)' : 'var(--iot-card)') + ';border:1.5px solid ' + (on ? 'var(--iot-accent)' : 'var(--iot-border)') + ';">' +
-                      '<span style="color:var(--iot-accent);font-weight:700;margin-right:6px;">' + (on ? '✓ ' : '') + '#' + (idx + 1) + '</span>' + IOT.esc(p) + '</div>';
+                    return '<div data-pidx="' + idx + '" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;cursor:pointer;' + (idx > 0 ? 'border-top:1px solid var(--iot-border);' : '') + 'background:' + (on ? 'var(--iot-accent-soft)' : 'transparent') + ';">' +
+                      renderCheckBoxSvg(on) +
+                      '<div style="font-size:13px;line-height:1.7;color:var(--iot-text);flex:1;">' + IOT.esc(p) + '</div></div>';
                   }).join('') + '</div>'
               ) : (
-                '<textarea id="iot-exc-ta" class="iot-input" style="height:175px;padding:9px;line-height:1.65;font-size:13px;resize:vertical;">' + IOT.esc((keptParas.length ? keptParas : paras).join('\n\n')) + '</textarea>'
+                '<textarea id="iot-exc-ta" class="iot-input" style="height:180px;padding:9px;line-height:1.65;font-size:13px;resize:vertical;">' + IOT.esc((keptParas.length ? keptParas : paras).join('\n\n')) + '</textarea>'
               ))
             )) +
 
             '<div style="display:flex;gap:6px;align-items:center;padding-top:4px;border-top:1px solid var(--iot-border);">' +
-              '<input type="text" class="iot-input" id="iot-cut-title" style="flex:1;" placeholder="自定义标题（留空自动生成）"/>' +
+              '<input type="text" class="iot-input" id="iot-cut-title" style="flex:1;" placeholder="标题（留空自动生成）"/>' +
               '<div id="iot-cut-col-slot" style="width:124px;"></div>' +
               '<button type="button" class="iot-btn" id="iot-cut-addcol">+新合集</button></div>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
@@ -231,20 +249,19 @@
           '</div>' +
           '<div style="padding:9px 12px;background:var(--iot-panel);border-top:1px solid var(--iot-border);display:flex;justify-content:flex-end;gap:8px;">' +
             '<button type="button" class="iot-btn" id="iot-cut-cancel">取消</button>' +
-            '<button type="button" class="iot-btn is-primary" id="iot-cut-save">确认收入藏笺馆</button></div></div>';
+            '<button type="button" class="iot-btn is-primary" id="iot-cut-save">保存藏笺</button></div></div>';
 
-      mBox.querySelector('#iot-cut-col-slot').appendChild(IOT.data.createSearchDropdown(
-        IOT.data.getCollections().map(function (c) { return { value: c, label: c, short: c }; }),
-        selectedCol, function (v) { selectedCol = v; }, '合集册'
-      ));
+      mBox.querySelector('#iot-cut-col-slot').appendChild(IOT.data.createSearchDropdown(IOT.data.getCollections().map(function (c) { return { value: c, label: c, short: c }; }), selectedCol, function (v) { selectedCol = v; }, '合集册'));
       mBox.querySelector('#iot-wz-back').onclick = function () { step = 1; paintWizard(); };
       mBox.querySelector('#iot-wz-x2').onclick = closeModalBox;
       mBox.querySelector('#iot-cut-cancel').onclick = closeModalBox;
       mBox.querySelector('#iot-sm-full').onclick = function () { saveMode = 'full'; paintWizard(); };
       mBox.querySelector('#iot-sm-exc').onclick = function () { saveMode = 'excerpt'; rebuildExcerptParas(); paintWizard(); };
 
-      var inkC = mBox.querySelector('#iot-full-ink');
-      if (inkC) inkC.onchange = function () { attachDoodle = !!inkC.checked; };
+      var rRaw = mBox.querySelector('#iot-fo-raw'), rClean = mBox.querySelector('#iot-fo-clean');
+      if (rRaw) rRaw.onchange = function () { fullStripTags = false; };
+      if (rClean) rClean.onchange = function () { fullStripTags = true; };
+      var inkC = mBox.querySelector('#iot-full-ink'); if (inkC) inkC.onchange = function () { attachDoodle = !!inkC.checked; };
 
       mBox.querySelector('#iot-cut-addcol').onclick = function () {
         var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:5px;margin-top:4px;';
@@ -252,32 +269,21 @@
         mBox.querySelector('#iot-cut-col-slot').parentNode.after(row);
         row.querySelector('button').onclick = async function () {
           var nm = row.querySelector('input').value.trim();
-          if (nm) {
-            var cols = IOT.data.getCollections(); if (cols.indexOf(nm) < 0) { cols.push(nm); await IOT.data.saveCollectionsAsync(cols); }
-            selectedCol = nm; paintWizard();
-          }
+          if (nm) { var cols = IOT.data.getCollections(); if (cols.indexOf(nm) < 0) { cols.push(nm); await IOT.data.saveCollectionsAsync(cols); } selectedCol = nm; paintWizard(); }
         };
       };
 
       if (saveMode === 'excerpt') {
         mBox.querySelector('#iot-tgl-det').onclick = function () { stripDetailsFold = !stripDetailsFold; rebuildExcerptParas(); paintWizard(); };
-        var addTgInp = mBox.querySelector('#iot-add-tag');
-        addTgInp.onkeydown = function (ev) {
-          if (ev.key === 'Enter' && addTgInp.value.trim()) {
-            activeTagMap[addTgInp.value.trim()] = true; rebuildExcerptParas(); paintWizard();
-          }
+        mBox.querySelector('#iot-exc-all').onclick = function () {
+          var allChecked = paras.every(function (_, i) { return !!pickedParas[i]; });
+          paras.forEach(function (_, i) { pickedParas[i] = !allChecked; });
+          paintWizard();
         };
-        mBox.querySelector('#iot-exc-all').onclick = function () { paras.forEach(function (_, i) { pickedParas[i] = true; }); paintWizard(); };
         mBox.querySelector('#iot-exc-Mode').onclick = function () { editTextMode = !editTextMode; paintWizard(); };
         var pList = mBox.querySelector('#iot-exc-plist');
-        if (pList) pList.onclick = function (e) {
-          var r = e.target.closest('[data-pidx]'); if (!r) return;
-          var i = Number(r.getAttribute('data-pidx')); pickedParas[i] = !pickedParas[i]; paintWizard();
-        };
-        mBox.onclick = function (e) {
-          var tb = e.target.closest('[data-tgl-tag]');
-          if (tb) { var k = tb.getAttribute('data-tgl-tag'); activeTagMap[k] = !activeTagMap[k]; rebuildExcerptParas(); paintWizard(); }
-        };
+        if (pList) pList.onclick = function (e) { var r = e.target.closest('[data-pidx]'); if (r) { var i = Number(r.getAttribute('data-pidx')); pickedParas[i] = !pickedParas[i]; paintWizard(); } };
+        mBox.onclick = function (e) { var tb = e.target.closest('[data-tgl-tag]'); if (tb) { var k = tb.getAttribute('data-tgl-tag'); activeTagMap[k] = !activeTagMap[k]; rebuildExcerptParas(); paintWizard(); } };
       }
 
       mBox.querySelector('#iot-cut-save').onclick = async function () {
@@ -285,11 +291,11 @@
         var note = mBox.querySelector('#iot-cut-note').value.trim();
         var tags = mBox.querySelector('#iot-cut-tags').value.split(/[,，\s#]+/).filter(Boolean);
         if (saveMode === 'full') {
-          await commitFullFloorsSave(midsArr, selectedCol, note, tags, attachDoodle, ttl);
+          await commitFullFloorsSave(midsArr, selectedCol, note, tags, attachDoodle, fullStripTags, ttl);
           return;
         }
         var finalTxt = editTextMode ? mBox.querySelector('#iot-exc-ta').value.trim() : paras.filter(function (_, i) { return !!pickedParas[i]; }).join('\n\n');
-        if (!finalTxt) { IOT.toast('请先点选你要摘录的段落（或切至完整原楼存档）'); return; }
+        if (!finalTxt) { IOT.toast('请先在段落前打勾选择要收藏的内容'); return; }
         var msg = chat[pMid] || {}, spk = msg.name || (msg.is_user ? '我' : IOT.getCharName());
         var vault = IOT.data.getVault();
         vault.unshift({
@@ -300,60 +306,54 @@
           text: finalTxt, rawMes: finalTxt, frozenHtml: '', createdAt: Date.now()
         });
         await IOT.data.saveVaultAsync(vault);
-        closeModalBox(); renderHubBody(); IOT.toast('书摘已收入《' + selectedCol + '》');
+        closeModalBox(); renderHubBody(); IOT.toast('已收入《' + selectedCol + '》');
       };
     }
 
-    async function commitFullFloorsSave(midsList, colName, noteStr, tagsArr, withInk, customTitle) {
+    async function commitFullFloorsSave(midsList, colName, noteStr, tagsArr, withInk, doStrip, customTitle) {
       var vault = IOT.data.getVault();
       midsList.slice().reverse().forEach(function (midNum, idx) {
-        var msg = chat[midNum] || {}, raw = String(msg.mes || msg.content || '');
-        var snap = captureLiveOrFormattedHtml(msg, midNum);
+        var msg = chat[midNum] || {}, origRaw = String(msg.mes || msg.content || '');
+        /* 若用户选一字不删 (!doStrip)，完整保留 origRaw（含 <think> 思维链、状态栏与尾部功能） */
+        var savedRaw = doStrip ? IOT.data.cleanTextByStripTags(origRaw) : origRaw;
+        var snap = captureFullUnstrippedHtml(msg, midNum, doStrip);
         var fd = (withInk && IOT.brush) ? IOT.brush.getFloorData(midNum) : null;
         var hasD = !!(fd && ((fd.strokes && fd.strokes.length) || (fd.tapes && fd.tapes.length) || (fd.notes && fd.notes.length)));
-        var cleanPreview = splitParasWithTagFilter(raw, baseTags, true).join('\n\n') || '（完整原貌美化楼层）';
+        var cleanPreview = splitParasWithTagFilter(origRaw, baseTags, true).join('\n\n') || '（完整原貌楼层 · 含状态栏与尾部小剧场）';
         var spk = msg.name || (msg.is_user ? '我' : IOT.getCharName());
         vault.unshift({
           id: 'vc_' + Date.now() + '_' + idx,
           type: hasD ? 'annotated-floor' : 'full-floor',
-          title: (midsList.length === 1 && customTitle) ? customTitle : (spk + ' · #' + midNum + '楼原貌存档'),
+          title: (midsList.length === 1 && customTitle) ? customTitle : (spk + ' · #' + midNum + '楼完整存档'),
           note: noteStr, charName: IOT.getCharName(), speaker: spk, isUser: !!msg.is_user,
           chatId: IOT.getChatId() || '', mesId: String(midNum), collection: colName, tags: tagsArr,
-          text: cleanPreview, rawMes: raw, frozenHtml: snap.html,
+          text: cleanPreview, rawMes: savedRaw, frozenHtml: snap.html,
           baseWidth: (fd && fd.baseWidth) || snap.width || 360,
-          strokes: hasD ? (fd.strokes || []) : [],
-          tapes: hasD ? (fd.tapes || []) : [],
-          notes: hasD ? (fd.notes || []) : [],
+          strokes: hasD ? (fd.strokes || []) : [], tapes: hasD ? (fd.tapes || []) : [], notes: hasD ? (fd.notes || []) : [],
           createdAt: Date.now()
         });
       });
       await IOT.data.saveVaultAsync(vault);
-      closeModalBox(); renderHubBody(); IOT.toast('已完整原貌归档 ' + midsList.length + ' 层（含尾部功能）');
+      closeModalBox(); renderHubBody(); IOT.toast('已完整归档 ' + midsList.length + ' 层（含思维链/状态栏/尾部功能）');
     }
 
     paintWizard();
   }
 
-  /* 2. 藏笺阅览室（支持原楼美化 HTML 尾部小剧场直接交互 + baseWidth 100% 同步手绘与 T 文字签！） */
+  /* 2. 藏笺原貌阅览室（完整交互状态栏/折叠小剧场 + 1:1 导回原楼层） */
   function openClipViewer(clipId) {
     var vault = IOT.data.getVault(), item = vault.find(function (x) { return x.id === clipId; });
     if (!item) return;
     var hasDoodle = (item.strokes && item.strokes.length) || (item.tapes && item.tapes.length) || (item.notes && item.notes.length);
     var isFullHtml = !!(item.frozenHtml && (item.type === 'full-floor' || item.type === 'annotated-floor' || hasDoodle));
     var editTab = false, confirmOw = false;
-
     var mBox = ensureModalBox(); mBox.style.display = 'flex';
 
     function paintModal() {
       mBox.innerHTML =
         '<div style="width:100%;max-width:640px;max-height:91vh;background:var(--iot-bg);border:1px solid var(--iot-border-strong);border-radius:16px;box-shadow:var(--iot-shadow);display:flex;flex-direction:column;overflow:hidden;">' +
-          '<div class="iot-topbar-38">' +
-            '<span style="font-size:13px;font-weight:700;color:var(--iot-accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (item.mesId ? ('#' + IOT.esc(item.mesId) + ' · ') : '') + IOT.esc(item.title) + '</span>' +
-            '<div style="display:flex;gap:4px;">' +
-              '<button type="button" class="iot-btn' + (!editTab ? ' is-primary' : '') + '" id="iot-cv-read" style="height:25px;">原貌阅览</button>' +
-              '<button type="button" class="iot-btn' + (editTab ? ' is-primary' : '') + '" id="iot-cv-edit" style="height:25px;">源码/重Roll导回</button>' +
-              '<button type="button" class="iot-btn" id="iot-cv-studio" style="height:25px;">' + IOT.svg('layout', 13) + '<span>转手账</span></button>' +
-              '<button type="button" class="iot-ic-btn" id="iot-cv-x">' + IOT.svg('close', 15) + '</button></div></div>' +
+          '<div class="iot-topbar-38"><span style="font-size:13px;font-weight:700;color:var(--iot-accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (item.mesId ? ('#' + IOT.esc(item.mesId) + ' · ') : '') + IOT.esc(item.title) + '</span>' +
+            '<div style="display:flex;gap:4px;"><button type="button" class="iot-btn' + (!editTab ? ' is-primary' : '') + '" id="iot-cv-read" style="height:25px;">原貌阅览</button><button type="button" class="iot-btn' + (editTab ? ' is-primary' : '') + '" id="iot-cv-edit" style="height:25px;">完整源码/导回</button><button type="button" class="iot-btn" id="iot-cv-studio" style="height:25px;">转手账</button><button type="button" class="iot-ic-btn" id="iot-cv-x">' + IOT.svg('close', 15) + '</button></div></div>' +
           '<div id="iot-cv-body" style="flex:1;overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch;"></div></div>';
 
       var bEl = mBox.querySelector('#iot-cv-body');
@@ -363,32 +363,23 @@
           '<div id="iot-frozen-outer" style="width:100%;overflow:hidden;">' +
             '<div id="iot-frozen-inner" class="iot-rd-raw-mirror" style="position:relative;padding:' + (hasDoodle ? '0' : '14px') + ';border-radius:10px;background:var(--iot-card);border:1px solid var(--iot-border);">' +
               '<div id="iot-frozen-html" class="mes_text" style="position:relative;line-height:1.85;font-size:14.5px;white-space:' + (isFullHtml ? 'normal' : 'pre-wrap') + ';">' +
-                '<div id="iot-frozen-content"></div>' +
-                '<canvas id="iot-frozen-cv" class="iot-floor-canvas"></canvas>' +
-                '<div id="iot-frozen-wl" class="iot-washi-layer"></div>' +
-                '<div id="iot-frozen-nl" class="iot-fnote-layer"></div>' +
+                '<div id="iot-frozen-content"></div><canvas id="iot-frozen-cv" class="iot-floor-canvas"></canvas><div id="iot-frozen-wl" class="iot-washi-layer"></div><div id="iot-frozen-nl" class="iot-fnote-layer"></div>' +
               '</div></div></div>';
-
         var cBox = bEl.querySelector('#iot-frozen-content');
         if (isFullHtml) {
           cBox.innerHTML = item.frozenHtml;
-          /* 重写内部 id/for 确保尾部小剧场在总馆里也能顺畅点开 */
           var idMap = {}, pfx = 'iot_vlt_';
           Array.prototype.forEach.call(cBox.querySelectorAll('[id]'), function (el) { var id = el.getAttribute('id'); if (id) { idMap[id] = pfx + id; el.setAttribute('id', idMap[id]); } });
           Array.prototype.forEach.call(cBox.querySelectorAll('label[for]'), function (lb) { var f = lb.getAttribute('for'); if (f && idMap[f]) lb.setAttribute('for', idMap[f]); });
-        } else {
-          cBox.textContent = item.text || item.rawMes || '';
-        }
+        } else cBox.textContent = item.text || item.rawMes || '';
 
         if (hasDoodle && IOT.brush) {
           var outer = bEl.querySelector('#iot-frozen-outer'), inner = bEl.querySelector('#iot-frozen-inner'), hostBox = bEl.querySelector('#iot-frozen-html');
-          var cv = bEl.querySelector('#iot-frozen-cv'), wl = bEl.querySelector('#iot-frozen-wl'), nl = bEl.querySelector('#iot-frozen-nl');
-          var bw = item.baseWidth || 360;
+          var cv = bEl.querySelector('#iot-frozen-cv'), wl = bEl.querySelector('#iot-frozen-wl'), nl = bEl.querySelector('#iot-frozen-nl'), bw = item.baseWidth || 360;
           mountFrozenDoodleFloor(outer, inner, bw);
           requestAnimationFrame(function () {
             IOT.brush.syncCanvasDimensions(cv, hostBox);
-            var c2 = cv.getContext('2d');
-            (item.strokes || []).forEach(function (s) { IOT.brush.renderStroke(c2, cv.width, cv.height, s); });
+            var c2 = cv.getContext('2d'); (item.strokes || []).forEach(function (s) { IOT.brush.renderStroke(c2, cv.width, cv.height, s); });
             IOT.brush.renderOverlayElementsInto(wl, nl, item, false, item.mesId, hostBox);
             mountFrozenDoodleFloor(outer, inner, bw);
           });
@@ -398,19 +389,16 @@
           '<div style="display:flex;flex-direction:column;gap:8px;">' +
             '<input type="text" class="iot-input" id="iot-ed-ttl" value="' + IOT.esc(item.title) + '" placeholder="标题"/>' +
             '<input type="text" class="iot-input" id="iot-ed-note" value="' + IOT.esc(item.note || '') + '" placeholder="随记批注"/>' +
-            '<div style="font-size:11.5px;color:var(--iot-text-sub);">原始完整源码（含尾部状态栏/小剧场代码，可直接导回原楼层重 Roll 替换）：</div>' +
+            '<div style="font-size:11.5px;color:var(--iot-text-sub);">完整原始源码（含思维链、状态栏与尾部功能，可原封不动导回原楼层）：</div>' +
             '<textarea class="iot-input" id="iot-ed-raw" style="height:220px;padding:8px;line-height:1.6;font-family:monospace;">' + IOT.esc(item.rawMes || item.text || '') + '</textarea>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
-              '<button type="button" class="iot-btn is-primary" id="iot-ed-save">保存修改</button>' +
-              (item.mesId !== '' ? '<button type="button" class="iot-btn" id="iot-ed-ow">' + IOT.svg('layers', 13) + '<span>完整覆盖回原 #' + IOT.esc(item.mesId) + ' 楼 (无滑动页)</span></button>' : '') +
-              '<button type="button" class="iot-btn" id="iot-ed-end">' + IOT.svg('send', 13) + '<span>作为新楼层追加至文末</span></button></div></div>';
+            '<div style="display:flex;flex-wrap:wrap;gap:6px;"><button type="button" class="iot-btn is-primary" id="iot-ed-save">保存修改</button>' +
+              (item.mesId !== '' ? '<button type="button" class="iot-btn" id="iot-ed-ow">' + IOT.svg('layers', 13) + '<span>完整覆盖回 #' + IOT.esc(item.mesId) + ' 楼 (无滑动页)</span></button>' : '') +
+              '<button type="button" class="iot-btn" id="iot-ed-end">' + IOT.svg('send', 13) + '<span>作为新楼层追加文末</span></button></div></div>';
 
         bEl.querySelector('#iot-ed-save').onclick = async function () {
-          item.title = bEl.querySelector('#iot-ed-ttl').value.trim() || item.title;
-          item.note = bEl.querySelector('#iot-ed-note').value.trim();
-          item.rawMes = bEl.querySelector('#iot-ed-raw').value;
-          if (item.type === 'quote') item.text = item.rawMes;
-          await IOT.data.saveVaultAsync(vault); renderHubBody(); IOT.toast('藏笺源码已更新');
+          item.title = bEl.querySelector('#iot-ed-ttl').value.trim() || item.title; item.note = bEl.querySelector('#iot-ed-note').value.trim();
+          item.rawMes = bEl.querySelector('#iot-ed-raw').value; if (item.type === 'quote') item.text = item.rawMes;
+          await IOT.data.saveVaultAsync(vault); renderHubBody(); IOT.toast('已更新');
         };
         var owBtn = bEl.querySelector('#iot-ed-ow');
         if (owBtn) owBtn.onclick = async function () {
@@ -421,7 +409,7 @@
           var domT = document.querySelector('#chat .mes[mesid="' + idx + '"] .mes_text');
           if (domT && typeof window.messageFormatting === 'function') domT.innerHTML = window.messageFormatting(txt, ctx.chat[idx].name, false, !!ctx.chat[idx].is_user, idx);
           if (typeof ctx.saveChat === 'function') await ctx.saveChat();
-          closeModalBox(); IOT.toast('已完整带尾部覆盖回 #' + idx + ' 楼！');
+          closeModalBox(); IOT.toast('已完整带思维链与尾部覆盖回 #' + idx + ' 楼！');
         };
         bEl.querySelector('#iot-ed-end').onclick = async function () {
           var ctx = IOT.getCtx(), txt = bEl.querySelector('#iot-ed-raw').value;
@@ -438,9 +426,7 @@
       mBox.querySelector('#iot-cv-edit').onclick = function () { editTab = true; paintModal(); };
       mBox.querySelector('#iot-cv-studio').onclick = function () {
         closeModalBox(); document.getElementById('iot-hub-overlay').classList.remove('is-open');
-        var tbSeeds = (item.notes || []).map(function (nt, idx) {
-          return { id: 'tb_imp_' + idx, x: Math.round((nt.x || 0.15) * 100), y: Math.round((nt.y || 0.2) * 100), text: nt.text, fontId: nt.fontId || 'xieyi', size: nt.size || 17, color: nt.color || '', rot: nt.rot || 0, bg: !!nt.bg };
-        });
+        var tbSeeds = (item.notes || []).map(function (nt, idx) { return { id: 'tb_imp_' + idx, x: Math.round((nt.x || 0.15) * 100), y: Math.round((nt.y || 0.2) * 100), text: nt.text, fontId: nt.fontId || 'xieyi', size: nt.size || 17, color: nt.color || '', rot: nt.rot || 0, bg: !!nt.bg }; });
         IOT.canvas.openStudio({ title: item.title, subtitle: (item.charName || '藏笺') + (item.mesId ? (' · #' + item.mesId + '楼') : ''), bodyText: item.text || '', textBoxes: tbSeeds });
       };
     }
@@ -454,10 +440,9 @@
         '<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:13px;font-weight:700;color:var(--iot-accent);">选择你要开启的模式</span><button type="button" class="iot-ic-btn" id="iot-qm-x">' + IOT.svg('close', 15) + '</button></div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<button type="button" class="iot-game-card" data-qgo="floor" style="padding:14px 10px;"><div style="color:var(--iot-accent);">' + IOT.svg('pen', 24) + '</div><div style="font-size:13.5px;font-weight:700;">楼层涂鸦</div><div style="font-size:11px;color:var(--iot-text-sub);">原楼层写字/遮罩</div></button>' +
-          '<button type="button" class="iot-game-card" data-qgo="cut" style="padding:14px 10px;"><div style="color:var(--iot-accent);">' + IOT.svg('bookmark', 24) + '</div><div style="font-size:13.5px;font-weight:700;">选楼收藏</div><div style="font-size:11px;color:var(--iot-text-sub);">重Roll存档/按段摘录</div></button>' +
-          '<button type="button" class="iot-game-card" data-qgo="reader" style="padding:14px 10px;"><div style="color:var(--iot-accent);">' + IOT.svg('reader', 24) + '</div><div style="font-size:13.5px;font-weight:700;">沉浸阅读</div><div style="font-size:11px;color:var(--iot-text-sub);">四大版式/歌单歌词</div></button>' +
-          '<button type="button" class="iot-game-card" data-qgo="studio" style="padding:14px 10px;"><div style="color:var(--iot-accent);">' + IOT.svg('layout', 24) + '</div><div style="font-size:13.5px;font-weight:700;">手账创作</div><div style="font-size:11px;color:var(--iot-text-sub);">空白画布/抠边拼贴</div></button>' +
-        '</div></div>';
+          '<button type="button" class="iot-game-card" data-qgo="cut" style="padding:14px 10px;"><div style="color:var(--iot-accent);">' + IOT.svg('bookmark', 24) + '</div><div style="font-size:13.5px;font-weight:700;">收藏楼层</div><div style="font-size:11px;color:var(--iot-text-sub);">整楼存档/打勾选段</div></button>' +
+          '<button type="button" class="iot-game-card" data-qgo="reader" style="padding:14px 10px;"><div style="color:var(--iot-accent);">' + IOT.svg('reader', 24) + '</div><div style="font-size:13.5px;font-weight:700;">沉浸阅读</div><div style="font-size:11px;color:var(--iot-text-sub);">岁帖版式/歌单歌词</div></button>' +
+          '<button type="button" class="iot-game-card" data-qgo="studio" style="padding:14px 10px;"><div style="color:var(--iot-accent);">' + IOT.svg('layout', 24) + '</div><div style="font-size:13.5px;font-weight:700;">手账创作</div><div style="font-size:11px;color:var(--iot-text-sub);">空白画布/嵌段拼贴</div></button></div></div>';
     m.querySelector('#iot-qm-x').onclick = closeModalBox;
     m.onclick = function (e) {
       var b = e.target.closest('[data-qgo]'); if (!b) return;
@@ -470,7 +455,7 @@
     };
   }
 
-  /* 3. 清爽留白书卷风藏笺馆 / 手账集 / 玩伴厅 */
+  /* 3. 藏笺馆 / 手账集 / 十色精准染色玩伴厅 */
   function renderVaultTab(body) {
     var all = IOT.data.getVault(), chars = ['all'], cols = IOT.data.getCollections();
     all.forEach(function (it) { var c = (it.charName || '未归类').trim(); if (chars.indexOf(c) < 0) chars.push(c); });
@@ -491,7 +476,7 @@
           '<div id="iot-v-char-dd" style="width:112px;"></div><div id="iot-v-col-dd" style="width:112px;"></div>' +
           '<button type="button" class="iot-btn is-primary" id="iot-v-cut">' + IOT.svg('plus', 13) + '<span>选楼收藏</span></button></div>' +
         (!list.length ? (
-          '<div style="text-align:center;padding:52px 16px;color:var(--iot-text-sub);border:1px dashed var(--iot-border);border-radius:14px;"><div style="color:var(--iot-accent);margin-bottom:6px;">' + IOT.svg('book', 26) + '</div><div style="font-size:13px;">尚无藏笺，点右上角「+选楼收藏」可跨楼存档或按段摘录</div></div>'
+          '<div style="text-align:center;padding:52px 16px;color:var(--iot-text-sub);border:1px dashed var(--iot-border);border-radius:14px;"><div style="color:var(--iot-accent);margin-bottom:6px;">' + IOT.svg('book', 26) + '</div><div style="font-size:13px;">尚无藏笺，点右上角「+选楼收藏」可整楼完整存档或打勾选段</div></div>'
         ) : (
           '<div style="display:flex;flex-direction:column;gap:11px;">' +
             list.map(function (it) {
@@ -500,25 +485,17 @@
               return '<div style="background:var(--iot-card);border:1px solid var(--iot-border);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;">' +
                 '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
                   '<div data-vc-open="' + IOT.esc(it.id) + '" style="display:flex;align-items:center;gap:7px;min-width:0;cursor:pointer;flex:1;">' +
-                    '<span style="font-size:10.5px;padding:2px 7px;border-radius:5px;background:' + (isFull ? 'var(--iot-accent)' : 'var(--iot-accent-soft)') + ';color:' + (isFull ? 'var(--iot-accent-text)' : 'var(--iot-accent)') + ';font-weight:700;flex-shrink:0;">' + (isFull ? ('原楼' + (it.mesId ? '#' + IOT.esc(it.mesId) : '')) : ('书摘' + (it.mesId ? '#' + IOT.esc(it.mesId) : ''))) + '</span>' +
-                    '<span style="font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + IOT.esc(it.title) + '</span>' +
-                  '</div>' +
+                    '<span style="font-size:10.5px;padding:2px 7px;border-radius:5px;background:' + (isFull ? 'var(--iot-accent)' : 'var(--iot-accent-soft)') + ';color:' + (isFull ? 'var(--iot-accent-text)' : 'var(--iot-accent)') + ';font-weight:700;flex-shrink:0;">' + (isFull ? ('整楼' + (it.mesId ? '#' + IOT.esc(it.mesId) : '')) : ('选段' + (it.mesId ? '#' + IOT.esc(it.mesId) : ''))) + '</span>' +
+                    '<span style="font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + IOT.esc(it.title) + '</span></div>' +
                   '<div style="display:flex;gap:3px;flex-shrink:0;">' +
                     '<button type="button" class="iot-ic-btn" data-vc-open="' + IOT.esc(it.id) + '" title="原貌阅览/导回">' + IOT.svg('eye', 14) + '</button>' +
                     (it.mesId !== '' ? '<button type="button" class="iot-ic-btn" data-vc-read="' + IOT.esc(it.mesId) + '" title="在阅读器定位">' + IOT.svg('upRight', 14) + '</button>' : '') +
-                    '<button type="button" class="iot-ic-btn" data-vc-del="' + IOT.esc(it.id) + '" title="删除">' + IOT.svg('trash', 13) + '</button>' +
-                  '</div></div>' +
+                    '<button type="button" class="iot-ic-btn" data-vc-del="' + IOT.esc(it.id) + '" title="删除">' + IOT.svg('trash', 13) + '</button></div></div>' +
                 (it.note ? '<div style="padding:5px 10px;border-left:2.5px solid var(--iot-accent);background:var(--iot-input-bg);border-radius:0 6px 6px 0;font-size:12px;color:var(--iot-text-sub);">' + IOT.esc(it.note) + '</div>' : '') +
                 '<div data-vc-open="' + IOT.esc(it.id) + '" style="font-size:13.5px;line-height:1.78;color:var(--iot-text);cursor:pointer;white-space:pre-wrap;">' + IOT.esc((it.text || '').slice(0, 220)) + ((it.text || '').length > 220 ? '...' : '') + '</div>' +
                 '<div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--iot-border);font-size:11px;color:var(--iot-text-sub);">' +
-                  '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
-                    '<span style="color:var(--iot-accent);font-weight:600;">' + IOT.esc(it.charName || '手札') + '</span>' +
-                    '<span>· ' + IOT.esc(it.collection || '默认合集') + '</span>' +
-                    (hasInk ? '<span style="color:var(--iot-accent);">· 含手绘/字签定格</span>' : '') +
-                    (it.tags || []).slice(0, 4).map(function (tg) { return '<span>#' + IOT.esc(tg) + '</span>'; }).join('') +
-                  '</div><span>' + fmtDate(it.createdAt) + '</span></div></div>';
-            }).join('') + '</div>'
-        )) + '</div>';
+                  '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span style="color:var(--iot-accent);font-weight:600;">' + IOT.esc(it.charName || '手札') + '</span><span>· ' + IOT.esc(it.collection || '默认合集') + '</span>' + (hasInk ? '<span style="color:var(--iot-accent);">· 含手绘定格</span>' : '') + (it.tags || []).slice(0, 4).map(function (tg) { return '<span>#' + IOT.esc(tg) + '</span>'; }).join('') + '</div><span>' + fmtDate(it.createdAt) + '</span></div></div>';
+            }).join('') + '</div>')) + '</div>';
 
     body.querySelector('#iot-v-char-dd').appendChild(IOT.data.createSearchDropdown(chars.map(function (c) { return { value: c, label: c === 'all' ? '全部角色' : c, short: c === 'all' ? '角色:全部' : c }; }), filterChar, function (v) { filterChar = v; renderVaultTab(body); }, '角色'));
     body.querySelector('#iot-v-col-dd').appendChild(IOT.data.createSearchDropdown([{ value: 'all', label: '全部合集册', short: '合集:全部' }].concat(cols.map(function (c) { return { value: c, label: c, short: c }; })), filterCol, function (v) { filterCol = v; renderVaultTab(body); }, '合集'));
@@ -532,7 +509,7 @@
     body.innerHTML =
       '<div style="max-width:780px;margin:0 auto;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><span style="font-size:12.5px;color:var(--iot-text-sub);">手账草稿与装帧作品箱（共 ' + list.length + ' 页）</span><button type="button" class="iot-btn is-primary" id="iot-st-create">' + IOT.svg('plus', 13) + '<span>新建手账 / 空白画布</span></button></div>' +
-        (!list.length ? '<div style="text-align:center;padding:44px;color:var(--iot-text-sub);border:1px dashed var(--iot-border);border-radius:14px;">尚无保存的手账页，点击右上角可新建纯空白画布或书页装帧</div>' :
+        (!list.length ? '<div style="text-align:center;padding:44px;color:var(--iot-text-sub);border:1px dashed var(--iot-border);border-radius:14px;">尚无保存的手账页，点击右上角可新建空白画布或听雪岁帖装帧</div>' :
           '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;">' + list.map(function (s) {
             return '<div style="background:var(--iot-card);border:1px solid var(--iot-border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:13.5px;font-weight:700;color:var(--iot-accent);">' + IOT.esc(s.title) + '</span><button type="button" class="iot-ic-btn" data-st-del="' + IOT.esc(s.id) + '">' + IOT.svg('trash', 13) + '</button></div>' +
@@ -553,7 +530,7 @@
     ];
     var hasOriginals = !!(IOT.iconAssets && IOT.iconAssets.pictionary), accentHex = getCurrentThemeAccent();
     body.innerHTML =
-      (!hasOriginals ? '<div style="max-width:520px;margin:0 auto 10px;font-size:11.5px;color:var(--iot-text-sub);padding:7px 10px;border-radius:10px;background:var(--iot-card);border:1px dashed var(--iot-border-strong);">前往「设置」最下方选一次 6 宫格原图即可生成 <code>iot_icons.js</code> 并随 11 套主题色相动态换色</div>' : '') +
+      (!hasOriginals ? '<div style="max-width:520px;margin:0 auto 10px;font-size:11.5px;color:var(--iot-text-sub);padding:7px 10px;border-radius:10px;background:var(--iot-card);border:1px dashed var(--iot-border-strong);">前往「设置」最下方选一次 6 宫格原图即可生成 <code>iot_icons.js</code> 并随 10 套主题动态换色</div>' : '') +
       '<div class="iot-game-grid">' + games.map(function (g) {
         return '<div class="iot-game-card" data-play="' + g.id + '"><div class="iot-game-icon-slot" data-gicon="' + g.id + '" style="color:var(--iot-accent);">' + IOT.svg(g.fb, 36) + '</div><div class="iot-game-title">' + g.name + '</div><div class="iot-game-sub">' + g.sub + '</div></div>';
       }).join('') + '</div>';
@@ -570,46 +547,31 @@
     }
   }
 
-  /* 4. 酒馆预设破限条目自由选择器 + 世界书搜索选择器 + 满配设置页 */
+  /* 4. 预设条目选择器、世界书选择器与设置页 */
   function openStPresetPickerModal(targetMode, onDone) {
-    var items = IOT.data.getStPresetPromptItems();
-    var m = ensureModalBox(); m.style.display = 'flex';
+    var items = IOT.data.getStPresetPromptItems(), m = ensureModalBox(); m.style.display = 'flex';
     var pickedMap = {};
     if (targetMode === 'extra') (IOT.settings.selectedPresetPrompts || []).forEach(function (p) { pickedMap[p.id] = p; });
-
     function paint(kw) {
-      var q = String(kw || '').toLowerCase();
-      var list = items.filter(function (x) { return !q || (x.name + ' ' + x.content).toLowerCase().indexOf(q) >= 0; });
-      var titleStr = targetMode === 'head' ? '点选要吸取为「头部破限」的预设条目' : (targetMode === 'tail' ? '点选要吸取为「尾部破限」的预设条目' : '勾选要带入上下文的酒馆预设条目');
+      var q = String(kw || '').toLowerCase(), list = items.filter(function (x) { return !q || (x.name + ' ' + x.content).toLowerCase().indexOf(q) >= 0; });
+      var titleStr = targetMode === 'head' ? '点选吸取为「头部破限」的预设条目' : (targetMode === 'tail' ? '点选吸取为「尾部破限」的预设条目' : '勾选附加预设条目');
       m.innerHTML =
         '<div style="width:100%;max-width:500px;max-height:86vh;background:var(--iot-bg);border:1px solid var(--iot-border-strong);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;">' +
-          '<div class="iot-topbar-38"><span style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">' + titleStr + '</span>' +
-            '<div style="display:flex;gap:5px;">' + (targetMode === 'extra' ? '<button type="button" class="iot-btn is-primary" id="iot-pr-ok" style="height:24px;">✓ 确定 (' + Object.keys(pickedMap).length + ')</button>' : '') +
-            '<button type="button" class="iot-ic-btn" id="iot-pr-x">' + IOT.svg('close', 14) + '</button></div></div>' +
-          '<div style="padding:10px;display:flex;flex-direction:column;gap:7px;flex:1;overflow-y:auto;">' +
-            '<input type="text" class="iot-input" id="iot-pr-q" placeholder="搜索预设条目名或破限内容..." value="' + IOT.esc(kw || '') + '"/>' +
-            (!list.length ? '<div style="text-align:center;padding:24px;color:var(--iot-text-sub);font-size:12px;">当前酒馆预设未读取到提示词条目（请确认酒馆处于聊天补全模式）</div>' :
+          '<div class="iot-topbar-38"><span style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">' + titleStr + '</span><div style="display:flex;gap:5px;">' + (targetMode === 'extra' ? '<button type="button" class="iot-btn is-primary" id="iot-pr-ok" style="height:24px;">✓ 确定 (' + Object.keys(pickedMap).length + ')</button>' : '') + '<button type="button" class="iot-ic-btn" id="iot-pr-x">' + IOT.svg('close', 14) + '</button></div></div>' +
+          '<div style="padding:10px;display:flex;flex-direction:column;gap:7px;flex:1;overflow-y:auto;"><input type="text" class="iot-input" id="iot-pr-q" placeholder="搜索预设条目名..." value="' + IOT.esc(kw || '') + '"/>' +
+            (!list.length ? '<div style="text-align:center;padding:24px;color:var(--iot-text-sub);font-size:12px;">未读取到酒馆聊天补全预设条目</div>' :
               list.map(function (it, idx) {
                 var on = !!pickedMap[it.id];
-                return '<div data-pr-idx="' + idx + '" style="padding:8px 10px;border-radius:8px;background:' + (on ? 'var(--iot-accent-soft)' : 'var(--iot-card)') + ';border:1px solid ' + (on ? 'var(--iot-accent)' : 'var(--iot-border)') + ';cursor:pointer;">' +
-                  '<div style="font-size:12px;font-weight:700;display:flex;justify-content:space-between;"><span>' + (targetMode === 'extra' ? (on ? '✓ ' : '□ ') : '→ ') + IOT.esc(it.name) + '</span><span style="font-size:10.5px;color:var(--iot-text-sub);">' + (it.enabled ? '已启用' : '未启用') + '</span></div>' +
-                  '<div style="font-size:11px;color:var(--iot-text-sub);margin-top:3px;">' + IOT.esc(it.content.slice(0, 90)) + '...</div></div>';
+                return '<div data-pr-idx="' + idx + '" style="padding:8px 10px;border-radius:8px;background:' + (on ? 'var(--iot-accent-soft)' : 'var(--iot-card)') + ';border:1px solid ' + (on ? 'var(--iot-accent)' : 'var(--iot-border)') + ';cursor:pointer;"><div style="font-size:12px;font-weight:700;display:flex;justify-content:space-between;"><span>' + (targetMode === 'extra' ? (on ? '✓ ' : '□ ') : '→ ') + IOT.esc(it.name) + '</span><span style="font-size:10.5px;color:var(--iot-text-sub);">' + (it.enabled ? '已启用' : '未启用') + '</span></div><div style="font-size:11px;color:var(--iot-text-sub);margin-top:3px;">' + IOT.esc(it.content.slice(0, 90)) + '...</div></div>';
               }).join('')) + '</div></div>';
-
       m.querySelector('#iot-pr-x').onclick = closeModalBox;
-      var okB = m.querySelector('#iot-pr-ok');
-      if (okB) okB.onclick = function () { IOT.settings.selectedPresetPrompts = Object.values(pickedMap); IOT.data.saveSettings(); closeModalBox(); if (onDone) onDone(); };
-      var qInp = m.querySelector('#iot-pr-q');
-      qInp.oninput = function () { paint(qInp.value); var ag = m.querySelector('#iot-pr-q'); if (ag) { ag.focus(); ag.setSelectionRange(ag.value.length, ag.value.length); } };
+      var okB = m.querySelector('#iot-pr-ok'); if (okB) okB.onclick = function () { IOT.settings.selectedPresetPrompts = Object.values(pickedMap); IOT.data.saveSettings(); closeModalBox(); if (onDone) onDone(); };
+      var qInp = m.querySelector('#iot-pr-q'); qInp.oninput = function () { paint(qInp.value); var ag = m.querySelector('#iot-pr-q'); if (ag) { ag.focus(); ag.setSelectionRange(ag.value.length, ag.value.length); } };
       m.onclick = function (ev) {
         var row = ev.target.closest('[data-pr-idx]'); if (!row) return;
         var chosen = list[Number(row.getAttribute('data-pr-idx'))]; if (!chosen) return;
-        if (targetMode === 'extra') {
-          if (pickedMap[chosen.id]) delete pickedMap[chosen.id]; else pickedMap[chosen.id] = chosen;
-          paint(qInp.value);
-        } else {
-          closeModalBox(); if (onDone) onDone(chosen.content, chosen.name);
-        }
+        if (targetMode === 'extra') { if (pickedMap[chosen.id]) delete pickedMap[chosen.id]; else pickedMap[chosen.id] = chosen; paint(qInp.value); }
+        else { closeModalBox(); if (onDone) onDone(chosen.content, chosen.name); }
       };
     }
     paint('');
@@ -617,35 +579,22 @@
 
   async function openWorldBookSelectorModal() {
     var m = ensureModalBox(); m.style.display = 'flex';
-    m.innerHTML = '<div style="padding:18px;background:var(--iot-panel);border-radius:12px;">正在扫描角色书与当前世界书条目...</div>';
+    m.innerHTML = '<div style="padding:18px;background:var(--iot-panel);border-radius:12px;">正在扫描世界书条目...</div>';
     var allEntries = await IOT.data.fetchAllWorldBookEntries(), pickedMap = {};
     (IOT.settings.selectedWorldEntries || []).forEach(function (e) { pickedMap[e.uid] = e; });
-
     function paintWb(kw) {
-      var q = String(kw || '').toLowerCase();
-      var list = allEntries.filter(function (e) { return !q || (e.title + ' ' + e.content).toLowerCase().indexOf(q) >= 0; });
+      var q = String(kw || '').toLowerCase(), list = allEntries.filter(function (e) { return !q || (e.title + ' ' + e.content).toLowerCase().indexOf(q) >= 0; });
       m.innerHTML =
         '<div style="width:100%;max-width:500px;max-height:88vh;background:var(--iot-bg);border:1px solid var(--iot-border-strong);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;">' +
-          '<div class="iot-topbar-38"><span style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">勾选世界书补充设定</span>' +
-            '<div style="display:flex;gap:5px;"><button type="button" class="iot-btn" id="iot-wb-clr" style="height:24px;">清空</button><button type="button" class="iot-btn is-primary" id="iot-wb-ok" style="height:24px;">✓ 保存 (' + Object.keys(pickedMap).length + ')</button><button type="button" class="iot-ic-btn" id="iot-wb-x">' + IOT.svg('close', 14) + '</button></div></div>' +
-          '<div style="padding:10px;display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto;">' +
-            '<input type="text" class="iot-input" id="iot-wb-q" placeholder="过滤条目名称或正文关键词..." value="' + IOT.esc(kw || '') + '"/>' +
+          '<div class="iot-topbar-38"><span style="font-size:12.5px;font-weight:700;color:var(--iot-accent);">勾选世界书补充设定</span><div style="display:flex;gap:5px;"><button type="button" class="iot-btn" id="iot-wb-clr" style="height:24px;">清空</button><button type="button" class="iot-btn is-primary" id="iot-wb-ok" style="height:24px;">✓ 保存 (' + Object.keys(pickedMap).length + ')</button><button type="button" class="iot-ic-btn" id="iot-wb-x">' + IOT.svg('close', 14) + '</button></div></div>' +
+          '<div style="padding:10px;display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto;"><input type="text" class="iot-input" id="iot-wb-q" placeholder="过滤条目名称或正文..." value="' + IOT.esc(kw || '') + '"/>' +
             (!list.length ? '<div style="text-align:center;padding:24px;color:var(--iot-text-sub);font-size:12px;">未读取到世界书条目</div>' :
-              list.map(function (e) {
-                var on = !!pickedMap[e.uid];
-                return '<div data-wb-uid="' + IOT.esc(e.uid) + '" style="padding:9px 11px;border-radius:9px;background:' + (on ? 'var(--iot-accent-soft)' : 'var(--iot-card)') + ';border:1px solid ' + (on ? 'var(--iot-accent)' : 'var(--iot-border)') + ';cursor:pointer;"><div style="font-size:12.5px;font-weight:700;display:flex;justify-content:space-between;"><span>' + (on ? '✓ ' : '□ ') + IOT.esc(e.title) + '</span><span style="font-size:10.5px;color:var(--iot-text-sub);">' + IOT.esc(e.book) + '</span></div><div style="font-size:11.5px;color:var(--iot-text-sub);margin-top:3px;">' + IOT.esc(e.content.slice(0, 86)) + '...</div></div>';
-              }).join('')) + '</div></div>';
+              list.map(function (e) { var on = !!pickedMap[e.uid]; return '<div data-wb-uid="' + IOT.esc(e.uid) + '" style="padding:9px 11px;border-radius:9px;background:' + (on ? 'var(--iot-accent-soft)' : 'var(--iot-card)') + ';border:1px solid ' + (on ? 'var(--iot-accent)' : 'var(--iot-border)') + ';cursor:pointer;"><div style="font-size:12.5px;font-weight:700;display:flex;justify-content:space-between;"><span>' + (on ? '✓ ' : '□ ') + IOT.esc(e.title) + '</span><span style="font-size:10.5px;color:var(--iot-text-sub);">' + IOT.esc(e.book) + '</span></div><div style="font-size:11.5px;color:var(--iot-text-sub);margin-top:3px;">' + IOT.esc(e.content.slice(0, 86)) + '...</div></div>'; }).join('')) + '</div></div>';
       m.querySelector('#iot-wb-x').onclick = closeModalBox;
       m.querySelector('#iot-wb-clr').onclick = function () { pickedMap = {}; paintWb(kw); };
       m.querySelector('#iot-wb-ok').onclick = function () { IOT.settings.selectedWorldEntries = Object.values(pickedMap); IOT.data.saveSettings(); closeModalBox(); renderHubBody(); };
-      var qInp = m.querySelector('#iot-wb-q');
-      qInp.oninput = function () { paintWb(qInp.value); var ag = m.querySelector('#iot-wb-q'); if (ag) { ag.focus(); ag.setSelectionRange(ag.value.length, ag.value.length); } };
-      m.onclick = function (ev) {
-        var row = ev.target.closest('[data-wb-uid]'); if (!row) return;
-        var uid = row.getAttribute('data-wb-uid');
-        if (pickedMap[uid]) delete pickedMap[uid]; else { var f = allEntries.find(function (x) { return x.uid === uid; }); if (f) pickedMap[uid] = f; }
-        paintWb(qInp.value);
-      };
+      var qInp = m.querySelector('#iot-wb-q'); qInp.oninput = function () { paintWb(qInp.value); var ag = m.querySelector('#iot-wb-q'); if (ag) { ag.focus(); ag.setSelectionRange(ag.value.length, ag.value.length); } };
+      m.onclick = function (ev) { var row = ev.target.closest('[data-wb-uid]'); if (!row) return; var uid = row.getAttribute('data-wb-uid'); if (pickedMap[uid]) delete pickedMap[uid]; else { var f = allEntries.find(function (x) { return x.uid === uid; }); if (f) pickedMap[uid] = f; } paintWb(qInp.value); };
     }
     paintWb('');
   }
@@ -656,94 +605,59 @@
     var wbCount = (st.selectedWorldEntries || []).length, prCount = (st.selectedPresetPrompts || []).length;
     var presets = Array.isArray(st.apiPresets) ? st.apiPresets : [];
     var charsList = await IOT.data.fetchStCharactersList(), personasList = IOT.data.getStPersonasList();
-    var sysVoices = IOT.data.getSystemVoices();
 
     body.innerHTML =
       '<div style="display:flex;flex-direction:column;gap:11px;max-width:560px;margin:0 auto 20px;">' +
-
-        /* 卡片 1：全自适应三通道 API + 预设改名 + 模型拉取防越界 + 推理强度 + 600s 超时 + 独立识图 API */
         '<div style="padding:12px;border-radius:12px;background:var(--iot-card);border:1px solid var(--iot-border);display:flex;flex-direction:column;gap:8px;">' +
           '<div style="font-size:13px;font-weight:700;color:var(--iot-accent);">全自适应 API 通道与预设管理</div>' +
           '<div id="iot-s-src-dd"></div>' +
-          (heApi ? '<div style="font-size:11px;color:#7ed49a;">已检测到隔壁《心语回响》保存的 API 配置，选「自动」或「心语同步」可免填直连！</div>' : '') +
-          '<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">' +
-            '<div id="iot-s-preset-dd" style="width:120px;"></div>' +
-            '<input type="text" class="iot-input" id="iot-s-pname" style="flex:1;min-width:95px;" value="' + IOT.esc(st.activePresetName || '默认配置') + '" placeholder="修改预设名"/>' +
-            '<button type="button" class="iot-btn is-primary" id="iot-s-psave">存预设</button>' +
-            '<button type="button" class="iot-btn" id="iot-s-pnew">新建</button>' +
-            '<button type="button" class="iot-ic-btn" id="iot-s-pdel" style="color:#e27878;">' + IOT.svg('trash', 14) + '</button></div>' +
+          (heApi ? '<div style="font-size:11px;color:#7ed49a;">已连通《心语回响》保存的 API 配置，选「自动」可免填直用！</div>' : '') +
+          '<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;"><div id="iot-s-preset-dd" style="width:120px;"></div><input type="text" class="iot-input" id="iot-s-pname" style="flex:1;min-width:95px;" value="' + IOT.esc(st.activePresetName || '默认配置') + '" placeholder="预设名"/><button type="button" class="iot-btn is-primary" id="iot-s-psave">存预设</button><button type="button" class="iot-btn" id="iot-s-pnew">新建</button><button type="button" class="iot-ic-btn" id="iot-s-pdel" style="color:#e27878;">' + IOT.svg('trash', 14) + '</button></div>' +
           '<input type="text" class="iot-input" id="iot-s-url" placeholder="主 API Base URL (建议以 /v1 结尾)" value="' + IOT.esc(st.apiUrl || '') + '"/>' +
           '<input type="password" class="iot-input" id="iot-s-key" placeholder="主 API Key" value="' + IOT.esc(st.apiKey || '') + '"/>' +
-          /* ★ 弹性防溢出模型行：拉取出的下拉框独立占下一行，绝不把按钮挤出屏幕右侧！ */
-          '<div style="display:flex;gap:6px;align-items:center;">' +
-            '<input type="text" class="iot-input" id="iot-s-mod" style="flex:1;min-width:0;" placeholder="手填或拉取模型名称" value="' + IOT.esc(st.apiModel || '') + '"/>' +
-            '<button type="button" class="iot-btn" id="iot-s-fetchm" style="flex-shrink:0;">拉取模型</button></div>' +
+          '<div style="display:flex;gap:6px;align-items:center;"><input type="text" class="iot-input" id="iot-s-mod" style="flex:1;" placeholder="手填或拉取模型名称" value="' + IOT.esc(st.apiModel || '') + '"/><button type="button" class="iot-btn" id="iot-s-fetchm">拉取模型</button></div>' +
           '<div id="iot-s-mod-dd" style="display:none;width:100%;"></div>' +
-          '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">' +
-            '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="iot-s-stream" ' + (st.apiStream !== false ? 'checked' : '') + '/>流式保活</label>' +
-            '<div style="display:flex;align-items:center;gap:5px;"><span>推理:</span><div id="iot-s-effort-dd" style="width:112px;"></div></div>' +
-            '<div style="display:flex;align-items:center;gap:5px;"><span>超时(s):</span><input type="number" class="iot-input" id="iot-s-to" style="width:68px;height:27px;" value="' + (st.apiTimeout || 600) + '"/></div></div>' +
-          /* 独立识图 Vision API */
-          '<div style="padding-top:6px;border-top:1px dashed var(--iot-border);display:flex;flex-direction:column;gap:6px;">' +
-            '<label style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;cursor:pointer;"><span>单独配置识图模型 API（用于你画我猜 / 递看手账全图）</span><input type="checkbox" id="iot-v-on" ' + (st.visionOn ? 'checked' : '') + '/></label>' +
-            '<div id="iot-v-box" style="display:' + (st.visionOn ? 'flex' : 'none') + ';flex-direction:column;gap:6px;">' +
-              '<input type="text" class="iot-input" id="iot-v-url" placeholder="识图 API Base URL" value="' + IOT.esc(st.visionUrl || '') + '"/>' +
-              '<input type="password" class="iot-input" id="iot-v-key" placeholder="识图 API Key" value="' + IOT.esc(st.visionKey || '') + '"/>' +
-              '<div style="display:flex;gap:6px;"><input type="text" class="iot-input" id="iot-v-mod" style="flex:1;" placeholder="识图模型 (如 gpt-4o / gemini-2.5-flash)" value="' + IOT.esc(st.visionModel || '') + '"/><button type="button" class="iot-btn" id="iot-v-fetchm">拉取</button></div>' +
-              '<div id="iot-v-mod-dd" style="display:none;width:100%;"></div></div></div></div>' +
+          '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12px;"><label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="iot-s-stream" ' + (st.apiStream !== false ? 'checked' : '') + '/>流式保活</label><div style="display:flex;align-items:center;gap:5px;"><span>推理:</span><div id="iot-s-effort-dd" style="width:112px;"></div></div><div style="display:flex;align-items:center;gap:5px;"><span>超时(s):</span><input type="number" class="iot-input" id="iot-s-to" style="width:68px;height:27px;" value="' + (st.apiTimeout || 600) + '"/></div></div>' +
+          '<div style="padding-top:6px;border-top:1px dashed var(--iot-border);display:flex;flex-direction:column;gap:6px;"><label style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;cursor:pointer;"><span>单独配置识图模型 API（你画我猜 / 递看手账）</span><input type="checkbox" id="iot-v-on" ' + (st.visionOn ? 'checked' : '') + '/></label>' +
+            '<div id="iot-v-box" style="display:' + (st.visionOn ? 'flex' : 'none') + ';flex-direction:column;gap:6px;"><input type="text" class="iot-input" id="iot-v-url" placeholder="识图 API Base URL" value="' + IOT.esc(st.visionUrl || '') + '"/><input type="password" class="iot-input" id="iot-v-key" placeholder="识图 API Key" value="' + IOT.esc(st.visionKey || '') + '"/><div style="display:flex;gap:6px;"><input type="text" class="iot-input" id="iot-v-mod" style="flex:1;" placeholder="识图模型" value="' + IOT.esc(st.visionModel || '') + '"/><button type="button" class="iot-btn" id="iot-v-fetchm">拉取</button></div><div id="iot-v-mod-dd" style="display:none;width:100%;"></div></div></div></div>' +
 
-        /* 卡片 2：头尾双破限（支持从酒馆预设弹窗自选条目吸取！） */
         '<div style="padding:12px;border-radius:12px;background:var(--iot-card);border:1px solid var(--iot-border);display:flex;flex-direction:column;gap:8px;">' +
           '<div style="font-size:13px;font-weight:700;color:var(--iot-accent);">头尾双破限与预设条目吸取</div>' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">' +
-            '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="iot-jb-hon" ' + (st.jbHeadOn ? 'checked' : '') + '/>① 头部前置破限词</label>' +
-            '<button type="button" class="iot-btn" id="iot-jb-abs-h" style="height:24px;font-size:11px;">从酒馆预设选条目吸取</button></div>' +
-          '<textarea class="iot-input" id="iot-jb-h" style="height:56px;padding:6px;font-size:11.5px;">' + IOT.esc(st.jbHead || '') + '</textarea>' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">' +
-            '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="iot-jb-ton" ' + (st.jbTailOn ? 'checked' : '') + '/>② 尾部后置破限词</label>' +
-            '<button type="button" class="iot-btn" id="iot-jb-abs-t" style="height:24px;font-size:11px;">从酒馆预设选条目吸取</button></div>' +
-          '<textarea class="iot-input" id="iot-jb-t" style="height:52px;padding:6px;font-size:11.5px;">' + IOT.esc(st.jbTail || '') + '</textarea>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;"><label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="iot-jb-hon" ' + (st.jbHeadOn ? 'checked' : '') + '/>① 头部前置破限词</label><button type="button" class="iot-btn" id="iot-jb-abs-h" style="height:24px;font-size:11px;">从酒馆预设选条目吸取</button></div>' +
+          '<textarea class="iot-input" id="iot-jb-h" style="height:54px;padding:6px;font-size:11.5px;">' + IOT.esc(st.jbHead || '') + '</textarea>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;"><label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="iot-jb-ton" ' + (st.jbTailOn ? 'checked' : '') + '/>② 尾部后置破限词</label><button type="button" class="iot-btn" id="iot-jb-abs-t" style="height:24px;font-size:11px;">从酒馆预设选条目吸取</button></div>' +
+          '<textarea class="iot-input" id="iot-jb-t" style="height:50px;padding:6px;font-size:11.5px;">' + IOT.esc(st.jbTail || '') + '</textarea>' +
           '<label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" id="iot-pf-on" ' + (st.prefillOn ? 'checked' : '') + '/>③ 启用 Assistant 开头预填充</label>' +
           '<input type="text" class="iot-input" id="iot-pf-txt" placeholder="预填充开头 (可选)" value="' + IOT.esc(st.prefillText || '') + '"/></div>' +
 
-        /* 卡片 3：角色/User面具自由切人 + 心语回响记忆 + 选世界书/选预设 + 手填任意楼层数 */
         '<div style="padding:12px;border-radius:12px;background:var(--iot-card);border:1px solid var(--iot-border);display:flex;flex-direction:column;gap:8px;">' +
           '<div style="font-size:13px;font-weight:700;color:var(--iot-accent);">角色/面具切换 ·《心语回响》记忆 · 世界书与预设</div>' +
           '<label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;cursor:pointer;"><span>优先自动挖取《心语回响》已总结记忆 (' + (he.available ? '已连通' : '未开启') + ')</span><input type="checkbox" id="iot-c-he" ' + (st.useHeMemory !== false ? 'checked' : '') + '/></label>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;">' +
-            '<label style="font-size:12px;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="iot-c-char" ' + (st.useCharBio !== false ? 'checked' : '') + '/>带入角色人设：</label><div id="iot-c-chardd"></div>' +
-            '<label style="font-size:12px;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="iot-c-user" ' + (st.useUserBio !== false ? 'checked' : '') + '/>带入User面具：</label><div id="iot-c-userdd"></div></div>' +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-            '<button type="button" class="iot-btn is-primary" id="iot-c-wb" style="flex:1;">选世界书条目 (' + wbCount + ')</button>' +
-            '<button type="button" class="iot-btn" id="iot-c-pr" style="flex:1;">选附加预设条目 (' + prCount + ')</button></div>' +
-          '<div style="display:flex;align-items:center;gap:8px;font-size:12px;">' +
-            '<span>读取最近楼层：</span>' +
-            '<input type="range" class="iot-slim-range" id="iot-c-flr" style="flex:1;" min="0" max="150" value="' + Math.min(150, st.recentFloors === undefined ? 12 : st.recentFloors) + '"/>' +
-            '<input type="number" class="iot-input" id="iot-c-fln" style="width:66px;height:26px;padding:0 6px;" min="0" max="300" value="' + (st.recentFloors === undefined ? 12 : st.recentFloors) + '"/><span>楼</span></div>' +
-          '<div style="font-size:11.5px;color:var(--iot-text-sub);">阅读器默认剥离标签（收藏时可按胶囊自由开关）：</div>' +
-          '<input type="text" class="iot-input" id="iot-c-strip" value="' + IOT.esc(st.stripTags || '') + '"/></div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;"><label style="font-size:12px;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="iot-c-char" ' + (st.useCharBio !== false ? 'checked' : '') + '/>角色人设：</label><div id="iot-c-chardd"></div><label style="font-size:12px;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="iot-c-user" ' + (st.useUserBio !== false ? 'checked' : '') + '/>User面具：</label><div id="iot-c-userdd"></div></div>' +
+          '<div style="display:flex;gap:6px;"><button type="button" class="iot-btn is-primary" id="iot-c-wb" style="flex:1;">选世界书条目 (' + wbCount + ')</button><button type="button" class="iot-btn" id="iot-c-pr" style="flex:1;">选附加预设条目 (' + prCount + ')</button></div>' +
+          '<div style="display:flex;align-items:center;gap:8px;font-size:12px;"><span>读取最近楼层：</span><input type="range" class="iot-slim-range" id="iot-c-flr" style="flex:1;" min="0" max="150" value="' + Math.min(150, st.recentFloors === undefined ? 12 : st.recentFloors) + '"/><input type="number" class="iot-input" id="iot-c-fln" style="width:66px;height:26px;" min="0" max="300" value="' + (st.recentFloors === undefined ? 12 : st.recentFloors) + '"/><span>楼</span></div>' +
+          '<input type="text" class="iot-input" id="iot-c-strip" value="' + IOT.esc(st.stripTags || '') + '" placeholder="阅读器默认剥离标签"/></div>' +
 
-        /* 卡片 4：真人 TTS 语音与音乐音源配置舱 */
+        /* 真人 TTS 音色快捷预设与安卓内置语音科普 */
         '<div style="padding:12px;border-radius:12px;background:var(--iot-card);border:1px solid var(--iot-border);display:flex;flex-direction:column;gap:8px;">' +
-          '<div style="font-size:13px;font-weight:700;color:var(--iot-accent);">TTS 真人语音配置 & 自定义环境音/音乐线路</div>' +
-          '<div style="display:flex;gap:6px;"><button type="button" class="iot-btn' + (st.ttsProvider !== 'openai' ? ' is-primary' : '') + '" id="iot-tts-p1" style="flex:1;">系统内置多音色</button><button type="button" class="iot-btn' + (st.ttsProvider === 'openai' ? ' is-primary' : '') + '" id="iot-tts-p2" style="flex:1;">OpenAI 兼容真人语音 API</button></div>' +
+          '<div style="font-size:13px;font-weight:700;color:var(--iot-accent);">真人 TTS 语音配置 & 环境音/音乐线路</div>' +
+          '<div style="display:flex;gap:6px;"><button type="button" class="iot-btn' + (st.ttsProvider !== 'openai' ? ' is-primary' : '') + '" id="iot-tts-p1" style="flex:1;">手机系统默认语音</button><button type="button" class="iot-btn' + (st.ttsProvider === 'openai' ? ' is-primary' : '') + '" id="iot-tts-p2" style="flex:1;">真人语音 API (硅基/OpenAI)</button></div>' +
           (st.ttsProvider !== 'openai' ? (
-            '<div id="iot-tts-sysdd"></div>'
+            '<div style="font-size:11.5px;color:var(--iot-text-sub);line-height:1.55;">为什么之前有一堆字母且声音一样：安卓自带语音引擎通常只内置 1 套中文女声，列表里的字母只是外语地区代号；想听温柔男声/清冷少年音，请点右侧切至「真人语音 API」（支持硅基流动 SiliconFlow 免费真人音色或 OpenAI TTS）。</div>'
           ) : (
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
-              '<input type="text" class="iot-input" id="iot-tts-url" placeholder="TTS API Base URL (留空默认复用主API地址)" value="' + IOT.esc(st.ttsApiUrl || '') + '"/>' +
-              '<input type="password" class="iot-input" id="iot-tts-key" placeholder="TTS API Key (留空复用主Key)" value="' + IOT.esc(st.ttsApiKey || '') + '"/>' +
-              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><input type="text" class="iot-input" id="iot-tts-mod" placeholder="模型 (如 tts-1)" value="' + IOT.esc(st.ttsApiModel || 'tts-1') + '"/><input type="text" class="iot-input" id="iot-tts-vc" placeholder="音色 (如 nova / alloy / shimmer)" value="' + IOT.esc(st.ttsApiVoice || 'nova') + '"/></div></div>'
+              '<input type="text" class="iot-input" id="iot-tts-url" placeholder="TTS 地址 (如 https://api.siliconflow.cn/v1 或留空复用主API)" value="' + IOT.esc(st.ttsApiUrl || '') + '"/>' +
+              '<input type="password" class="iot-input" id="iot-tts-key" placeholder="TTS Key (留空默认复用主Key)" value="' + IOT.esc(st.ttsApiKey || '') + '"/>' +
+              '<div id="iot-tts-preset-vc"></div>' +
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><input type="text" class="iot-input" id="iot-tts-mod" placeholder="模型名" value="' + IOT.esc(st.ttsApiModel || 'tts-1') + '"/><input type="text" class="iot-input" id="iot-tts-vc" placeholder="音色代号" value="' + IOT.esc(st.ttsApiVoice || 'nova') + '"/></div></div>'
           )) +
-          '<input type="text" class="iot-input" id="iot-s-noiseurl" placeholder="可选：自定义高品质白噪音 MP3 直链 URL" value="' + IOT.esc(st.customNoiseUrl || '') + '"/>' +
+          '<input type="text" class="iot-input" id="iot-s-noiseurl" placeholder="可选：填入真实雨声/海浪 MP3 外链地址" value="' + IOT.esc(st.customNoiseUrl || '') + '"/>' +
           '<input type="text" class="iot-input" id="iot-s-meting" placeholder="可选：自定义 Meting 音乐解析接口地址" value="' + IOT.esc(st.customMetingApi || '') + '"/></div>' +
 
-        /* 卡片 5：沉浸屏蔽悬浮球 + 画笔栏位置 + 字库 + 备份与原画切图 */
         '<div style="padding:12px;border-radius:12px;background:var(--iot-card);border:1px solid var(--iot-border);display:flex;flex-direction:column;gap:8px;">' +
           '<div style="font-size:13px;font-weight:700;color:var(--iot-accent);">界面专注 · 字库扩展 · 备份与图标打包</div>' +
           '<label style="display:flex;justify-content:space-between;align-items:center;font-size:12px;cursor:pointer;"><span>进入阅读/手账/涂鸦时自动隐藏其他插件悬浮球</span><input type="checkbox" id="iot-s-shield" ' + (st.hideOtherFloats !== false ? 'checked' : '') + '/></label>' +
-          '<div style="display:flex;align-items:center;gap:6px;font-size:12px;"><span>楼层画笔栏停靠：</span>' +
-            [['left', '左侧'], ['right', '右侧'], ['bottom', '底部双排']].map(function (pos) { return '<button type="button" class="iot-btn' + ((st.floorBarPos || 'left') === pos[0] ? ' is-primary' : '') + '" data-bpos="' + pos[0] + '" style="height:24px;">' + pos[1] + '</button>'; }).join('') + '</div>' +
+          '<div style="display:flex;align-items:center;gap:6px;font-size:12px;"><span>楼层画笔栏停靠：</span>' + [['left', '左侧'], ['right', '右侧'], ['bottom', '底部双排']].map(function (pos) { return '<button type="button" class="iot-btn' + ((st.floorBarPos || 'left') === pos[0] ? ' is-primary' : '') + '" data-bpos="' + pos[0] + '" style="height:24px;">' + pos[1] + '</button>'; }).join('') + '</div>' +
           '<div style="display:flex;gap:5px;flex-wrap:wrap;"><input type="text" class="iot-input" id="iot-s-fn" style="width:105px;" placeholder="新字体简称"/><input type="text" class="iot-input" id="iot-s-fu" style="flex:1;min-width:130px;" placeholder="ZeoSeven编号或直链"/><button type="button" class="iot-btn" id="iot-s-fadd">+添字库</button></div>' +
           (used.length ? ('<div style="display:flex;gap:5px;flex-wrap:wrap;">' + used.map(function (m) { return '<button type="button" class="iot-btn" data-free-m="' + IOT.esc(m) + '">释放 #' + IOT.esc(m) + ' 楼画布 ✕</button>'; }).join('') + '</div>') : '') +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="iot-btn" id="iot-s-exp">导出全馆备份</button><button type="button" class="iot-btn" id="iot-s-imp">导入旧收藏</button><button type="button" class="iot-btn" id="iot-s-rfab">重置悬浮球</button><button type="button" class="iot-btn" id="iot-s-slice">重切6宫格原画图标</button></div></div>' +
@@ -752,77 +666,66 @@
         '<input type="file" id="iot-s-imp-file" accept=".json" style="display:none;"/><input type="file" id="iot-s-slice-file" accept="image/*" style="display:none;"/></div>';
 
     body.querySelector('#iot-s-src-dd').appendChild(IOT.data.createSearchDropdown([
-      { value: 'auto',       label: '自动自适应 (优先借用心语回响，无则走酒馆主API)', short: '通道：自动自适应' },
-      { value: 'heart_echo', label: '直连同步《心语回响》已填 API',                 short: '通道：同步心语回响' },
-      { value: 'tavern',     label: '免 Key 直接走酒馆当前主聊天 API',              short: '通道：酒馆主API' },
-      { value: 'custom',     label: '使用下方独立自定义 API',                       short: '通道：独立自定义' }
+      { value: 'auto', label: '自动自适应 (优先借用心语回响，无则走酒馆主API)', short: '通道：自动自适应' },
+      { value: 'heart_echo', label: '直连同步《心语回响》已填 API', short: '通道：同步心语回响' },
+      { value: 'tavern', label: '免 Key 直接走酒馆当前主聊天 API', short: '通道：酒馆主API' },
+      { value: 'custom', label: '使用下方独立自定义 API', short: '通道：独立自定义' }
     ], st.apiSource || 'auto', function (v) { st.apiSource = v; IOT.data.saveSettings(); }, 'API通道'));
 
     body.querySelector('#iot-s-effort-dd').appendChild(IOT.data.createSearchDropdown([
-      { value: 'auto',   label: '自动 (auto · 防400报错)', short: '自动(auto)' },
-      { value: 'low',    label: '低推理 (low)',            short: '低(low)' },
-      { value: 'medium', label: '中推理 (medium)',         short: '中(medium)' },
-      { value: 'high',   label: '高推理 (high)',           short: '高(high)' }
+      { value: 'auto', label: '自动 (auto · 防400报错)', short: '自动(auto)' },
+      { value: 'low', label: '低推理 (low)', short: '低(low)' },
+      { value: 'medium', label: '中推理 (medium)', short: '中(medium)' },
+      { value: 'high', label: '高推理 (high)', short: '高(high)' }
     ], st.apiEffort || 'auto', function (v) { st.apiEffort = v; IOT.data.saveSettings(); }, '推理强度'));
 
     var pOpts = (presets.length ? presets : [{ name: st.activePresetName || '默认配置' }]).map(function (p) { return { value: p.name, label: p.name, short: p.name }; });
     body.querySelector('#iot-s-preset-dd').appendChild(IOT.data.createSearchDropdown(pOpts, st.activePresetName || '默认配置', function (v) {
       var found = presets.find(function (p) { return p.name === v; });
-      if (found) {
-        st.activePresetName = found.name; st.apiUrl = found.url; st.apiKey = found.key; st.apiModel = found.model;
-        IOT.data.saveSettings(); renderSettingsTab(body); IOT.toast('已切换预设：' + found.name);
-      }
+      if (found) { st.activePresetName = found.name; st.apiUrl = found.url; st.apiKey = found.key; st.apiModel = found.model; IOT.data.saveSettings(); renderSettingsTab(body); }
     }, '选预设'));
 
     body.querySelector('#iot-c-chardd').appendChild(IOT.data.createSearchDropdown(
-      [{ value: '', label: '跟随当前聊天角色 (' + IOT.getCharName() + ')', short: '当前:' + IOT.getCharName().slice(0, 6) }]
-        .concat(charsList.map(function (c) { return { value: c.avatar, label: '切换：' + c.name, short: c.name }; })),
+      [{ value: '', label: '跟随当前聊天角色 (' + IOT.getCharName() + ')', short: '当前:' + IOT.getCharName().slice(0, 6) }].concat(charsList.map(function (c) { return { value: c.avatar, label: '切换：' + c.name, short: c.name }; })),
       st.overrideCharAvatar || '', function (v) { st.overrideCharAvatar = v; IOT.data.saveSettings(); }, '角色切换'
     ));
     body.querySelector('#iot-c-userdd').appendChild(IOT.data.createSearchDropdown(
-      [{ value: '', label: '跟随酒馆当前启用面具', short: '跟随当前面具' }]
-        .concat(personasList.map(function (p) { return { value: p.key, label: '面具：' + p.name, short: p.name }; })),
+      [{ value: '', label: '跟随酒馆当前启用面具', short: '跟随当前面具' }].concat(personasList.map(function (p) { return { value: p.key, label: '面具：' + p.name, short: p.name }; })),
       st.overridePersonaKey || '', function (v) { st.overridePersonaKey = v; IOT.data.saveSettings(); }, '面具切换'
     ));
 
-    var sysSlot = body.querySelector('#iot-tts-sysdd');
-    if (sysSlot) {
-      sysSlot.appendChild(IOT.data.createSearchDropdown(
-        [{ value: '', label: '系统默认中文音色', short: '系统默认音色' }].concat(sysVoices.map(function (v) { return { value: v.name, label: v.name + ' (' + v.lang + ')', short: v.name.slice(0, 16) }; })),
-        st.ttsSystemVoice || '', function (v) { st.ttsSystemVoice = v; IOT.data.saveSettings(); }, '选择系统音色'
-      ));
+    var vcSlot = body.querySelector('#iot-tts-preset-vc');
+    if (vcSlot) {
+      var vPresets = [
+        { value: 'tts-1::onyx', label: 'OpenAI · Onyx (低沉磁性男声)', short: '快捷选音色：点击切换' },
+        { value: 'tts-1::echo', label: 'OpenAI · Echo (温润青年男声)', short: 'OpenAI · Echo 男声' },
+        { value: 'tts-1::nova', label: 'OpenAI · Nova (清亮自然女声)', short: 'OpenAI · Nova 女声' },
+        { value: 'tts-1::shimmer', label: 'OpenAI · Shimmer (温柔治愈女声)', short: 'OpenAI · Shimmer 女声' },
+        { value: 'FunAudioLLM/CosyVoice2-0.5B::FunAudioLLM/CosyVoice2-0.5B:alex', label: '硅基流动 · Alex (沉稳中文男声)', short: '硅基 · Alex 男声' },
+        { value: 'FunAudioLLM/CosyVoice2-0.5B::FunAudioLLM/CosyVoice2-0.5B:benjamin', label: '硅基流动 · Benjamin (低音男声)', short: '硅基 · Benjamin 男声' },
+        { value: 'FunAudioLLM/CosyVoice2-0.5B::FunAudioLLM/CosyVoice2-0.5B:anna', label: '硅基流动 · Anna (温柔中文女声)', short: '硅基 · Anna 女声' }
+      ];
+      vcSlot.appendChild(IOT.data.createSearchDropdown(vPresets, '', function (val) {
+        var sp = val.split('::');
+        body.querySelector('#iot-tts-mod').value = sp[0];
+        body.querySelector('#iot-tts-vc').value = sp[1];
+      }, '快捷选择热门真人男女音色'));
     }
 
     function syncInputsToSettings() {
       st.activePresetName = body.querySelector('#iot-s-pname').value.trim() || st.activePresetName || '默认配置';
-      st.apiUrl = body.querySelector('#iot-s-url').value.trim();
-      st.apiKey = body.querySelector('#iot-s-key').value.trim();
-      st.apiModel = body.querySelector('#iot-s-mod').value.trim();
-      st.apiStream = !!body.querySelector('#iot-s-stream').checked;
-      st.apiTimeout = Math.max(30, Number(body.querySelector('#iot-s-to').value) || 600);
-      st.visionOn = !!body.querySelector('#iot-v-on').checked;
-      st.visionUrl = body.querySelector('#iot-v-url').value.trim();
-      st.visionKey = body.querySelector('#iot-v-key').value.trim();
-      st.visionModel = body.querySelector('#iot-v-mod').value.trim();
-      st.jbHeadOn = !!body.querySelector('#iot-jb-hon').checked;
-      st.jbHead = body.querySelector('#iot-jb-h').value;
-      st.jbTailOn = !!body.querySelector('#iot-jb-ton').checked;
-      st.jbTail = body.querySelector('#iot-jb-t').value;
-      st.prefillOn = !!body.querySelector('#iot-pf-on').checked;
-      st.prefillText = body.querySelector('#iot-pf-txt').value;
-      st.useHeMemory = !!body.querySelector('#iot-c-he').checked;
-      st.useCharBio = !!body.querySelector('#iot-c-char').checked;
-      st.useUserBio = !!body.querySelector('#iot-c-user').checked;
-      st.recentFloors = IOT.clamp(Number(body.querySelector('#iot-c-fln').value) || 0, 0, 300);
-      st.stripTags = body.querySelector('#iot-c-strip').value.trim();
-      st.hideOtherFloats = !!body.querySelector('#iot-s-shield').checked;
-      st.customNoiseUrl = body.querySelector('#iot-s-noiseurl').value.trim();
-      st.customMetingApi = body.querySelector('#iot-s-meting').value.trim();
+      st.apiUrl = body.querySelector('#iot-s-url').value.trim(); st.apiKey = body.querySelector('#iot-s-key').value.trim(); st.apiModel = body.querySelector('#iot-s-mod').value.trim();
+      st.apiStream = !!body.querySelector('#iot-s-stream').checked; st.apiTimeout = Math.max(30, Number(body.querySelector('#iot-s-to').value) || 600);
+      st.visionOn = !!body.querySelector('#iot-v-on').checked; st.visionUrl = body.querySelector('#iot-v-url').value.trim(); st.visionKey = body.querySelector('#iot-v-key').value.trim(); st.visionModel = body.querySelector('#iot-v-mod').value.trim();
+      st.jbHeadOn = !!body.querySelector('#iot-jb-hon').checked; st.jbHead = body.querySelector('#iot-jb-h').value;
+      st.jbTailOn = !!body.querySelector('#iot-jb-ton').checked; st.jbTail = body.querySelector('#iot-jb-t').value;
+      st.prefillOn = !!body.querySelector('#iot-pf-on').checked; st.prefillText = body.querySelector('#iot-pf-txt').value;
+      st.useHeMemory = !!body.querySelector('#iot-c-he').checked; st.useCharBio = !!body.querySelector('#iot-c-char').checked; st.useUserBio = !!body.querySelector('#iot-c-user').checked;
+      st.recentFloors = IOT.clamp(Number(body.querySelector('#iot-c-fln').value) || 0, 0, 300); st.stripTags = body.querySelector('#iot-c-strip').value.trim();
+      st.hideOtherFloats = !!body.querySelector('#iot-s-shield').checked; st.customNoiseUrl = body.querySelector('#iot-s-noiseurl').value.trim(); st.customMetingApi = body.querySelector('#iot-s-meting').value.trim();
       if (st.ttsProvider === 'openai' && body.querySelector('#iot-tts-url')) {
-        st.ttsApiUrl = body.querySelector('#iot-tts-url').value.trim();
-        st.ttsApiKey = body.querySelector('#iot-tts-key').value.trim();
-        st.ttsApiModel = body.querySelector('#iot-tts-mod').value.trim() || 'tts-1';
-        st.ttsApiVoice = body.querySelector('#iot-tts-vc').value.trim() || 'nova';
+        st.ttsApiUrl = body.querySelector('#iot-tts-url').value.trim(); st.ttsApiKey = body.querySelector('#iot-tts-key').value.trim();
+        st.ttsApiModel = body.querySelector('#iot-tts-mod').value.trim() || 'tts-1'; st.ttsApiVoice = body.querySelector('#iot-tts-vc').value.trim() || 'nova';
       }
       IOT.data.saveSettings();
     }
@@ -831,81 +734,55 @@
     body.querySelector('#iot-tts-p1').onclick = function () { syncInputsToSettings(); st.ttsProvider = 'system'; IOT.data.saveSettings(); renderSettingsTab(body); };
     body.querySelector('#iot-tts-p2').onclick = function () { syncInputsToSettings(); st.ttsProvider = 'openai'; IOT.data.saveSettings(); renderSettingsTab(body); };
 
-    /* 预设保存/重命名/新建/删除 */
     body.querySelector('#iot-s-psave').onclick = function () {
-      var oldName = st.activePresetName;
-      syncInputsToSettings();
-      var newName = st.activePresetName;
+      var oldName = st.activePresetName; syncInputsToSettings(); var newName = st.activePresetName;
       var idx = presets.findIndex(function (p) { return p.name === oldName || p.name === newName; });
       var obj = { name: newName, url: st.apiUrl, key: st.apiKey, model: st.apiModel };
       if (idx >= 0) presets[idx] = obj; else presets.push(obj);
-      st.apiPresets = presets; IOT.data.saveSettings(); renderSettingsTab(body);
-      IOT.toast('已保存预设《' + newName + '》');
+      st.apiPresets = presets; IOT.data.saveSettings(); renderSettingsTab(body); IOT.toast('已保存预设《' + newName + '》');
     };
     body.querySelector('#iot-s-pnew').onclick = function () {
-      syncInputsToSettings();
-      var nm = '新预设 ' + (presets.length + 1);
+      syncInputsToSettings(); var nm = '新预设 ' + (presets.length + 1);
       presets.push({ name: nm, url: st.apiUrl, key: st.apiKey, model: st.apiModel });
-      st.activePresetName = nm; st.apiPresets = presets; IOT.data.saveSettings();
-      renderSettingsTab(body); IOT.toast('已新建《' + nm + '》，可在框内直接改名');
+      st.activePresetName = nm; st.apiPresets = presets; IOT.data.saveSettings(); renderSettingsTab(body);
     };
     body.querySelector('#iot-s-pdel').onclick = function () {
       st.apiPresets = presets.filter(function (p) { return p.name !== st.activePresetName; });
-      st.activePresetName = (st.apiPresets[0] && st.apiPresets[0].name) || '默认配置';
-      IOT.data.saveSettings(); renderSettingsTab(body);
+      st.activePresetName = (st.apiPresets[0] && st.apiPresets[0].name) || '默认配置'; IOT.data.saveSettings(); renderSettingsTab(body);
     };
 
     body.querySelector('#iot-s-fetchm').onclick = async function () {
-      var u = body.querySelector('#iot-s-url').value.trim(), k = body.querySelector('#iot-s-key').value.trim();
-      IOT.toast('正在双路探测模型列表...');
-      var models = await IOT.data.fetchModelList(u, k);
-      if (!models.length) { IOT.toast('未拉取到模型，请检查 URL 与 Key（亦可直接手填）'); return; }
-      var slot = body.querySelector('#iot-s-mod-dd');
-      slot.style.display = 'block'; slot.innerHTML = '';
-      slot.appendChild(IOT.data.createSearchDropdown(models.map(function (m) { return { value: m, label: m, short: '已拉取：' + m }; }), models[0], function (v) { body.querySelector('#iot-s-mod').value = v; syncInputsToSettings(); }, '选择模型'));
-      body.querySelector('#iot-s-mod').value = models[0]; st.apiSource = 'custom'; syncInputsToSettings();
-      IOT.toast('成功拉取 ' + models.length + ' 个模型！');
+      var models = await IOT.data.fetchModelList(body.querySelector('#iot-s-url').value.trim(), body.querySelector('#iot-s-key').value.trim());
+      if (!models.length) { IOT.toast('未拉取到模型，请检查 URL 与 Key'); return; }
+      var slot = body.querySelector('#iot-s-mod-dd'); slot.style.display = 'block'; slot.innerHTML = '';
+      slot.appendChild(IOT.data.createSearchDropdown(models.map(function (m) { return { value: m, label: m, short: '已选：' + m }; }), models[0], function (v) { body.querySelector('#iot-s-mod').value = v; syncInputsToSettings(); }, '选择模型'));
+      body.querySelector('#iot-s-mod').value = models[0]; st.apiSource = 'custom'; syncInputsToSettings(); IOT.toast('拉取到 ' + models.length + ' 个模型');
     };
-
     body.querySelector('#iot-v-fetchm').onclick = async function () {
-      var u = body.querySelector('#iot-v-url').value.trim(), k = body.querySelector('#iot-v-key').value.trim();
-      var models = await IOT.data.fetchModelList(u, k);
+      var models = await IOT.data.fetchModelList(body.querySelector('#iot-v-url').value.trim(), body.querySelector('#iot-v-key').value.trim());
       if (!models.length) { IOT.toast('未拉取到识图模型'); return; }
-      var slot = body.querySelector('#iot-v-mod-dd');
-      slot.style.display = 'block'; slot.innerHTML = '';
-      slot.appendChild(IOT.data.createSearchDropdown(models.map(function (m) { return { value: m, label: m, short: '识图模型：' + m }; }), models[0], function (v) { body.querySelector('#iot-v-mod').value = v; syncInputsToSettings(); }, '选择识图模型'));
+      var slot = body.querySelector('#iot-v-mod-dd'); slot.style.display = 'block'; slot.innerHTML = '';
+      slot.appendChild(IOT.data.createSearchDropdown(models.map(function (m) { return { value: m, label: m, short: '识图：' + m }; }), models[0], function (v) { body.querySelector('#iot-v-mod').value = v; syncInputsToSettings(); }, '识图模型'));
       body.querySelector('#iot-v-mod').value = models[0]; syncInputsToSettings();
     };
 
-    /* 弹窗自由点选酒馆预设条目吸取破限或附加预设 */
-    body.querySelector('#iot-jb-abs-h').onclick = function () {
-      openStPresetPickerModal('head', function (content, name) {
-        body.querySelector('#iot-jb-h').value = content; body.querySelector('#iot-jb-hon').checked = true;
-        syncInputsToSettings(); IOT.toast('已吸取预设条目《' + name + '》至头部破限');
-      });
-    };
-    body.querySelector('#iot-jb-abs-t').onclick = function () {
-      openStPresetPickerModal('tail', function (content, name) {
-        body.querySelector('#iot-jb-t').value = content; body.querySelector('#iot-jb-ton').checked = true;
-        syncInputsToSettings(); IOT.toast('已吸取预设条目《' + name + '》至尾部破限');
-      });
-    };
+    body.querySelector('#iot-jb-abs-h').onclick = function () { openStPresetPickerModal('head', function (c, n) { body.querySelector('#iot-jb-h').value = c; body.querySelector('#iot-jb-hon').checked = true; syncInputsToSettings(); IOT.toast('已吸取《' + n + '》'); }); };
+    body.querySelector('#iot-jb-abs-t').onclick = function () { openStPresetPickerModal('tail', function (c, n) { body.querySelector('#iot-jb-t').value = c; body.querySelector('#iot-jb-ton').checked = true; syncInputsToSettings(); IOT.toast('已吸取《' + n + '》'); }); };
     body.querySelector('#iot-c-pr').onclick = function () { syncInputsToSettings(); openStPresetPickerModal('extra', function () { renderSettingsTab(body); }); };
     body.querySelector('#iot-c-wb').onclick = function () { syncInputsToSettings(); openWorldBookSelectorModal(); };
 
     var flR = body.querySelector('#iot-c-flr'), flN = body.querySelector('#iot-c-fln');
-    flR.oninput = function () { flN.value = flR.value; };
-    flN.oninput = function () { flR.value = Math.min(150, Number(flN.value) || 0); };
+    flR.oninput = function () { flN.value = flR.value; }; flN.oninput = function () { flR.value = Math.min(150, Number(flN.value) || 0); };
 
     body.querySelector('#iot-s-fadd').onclick = async function () {
       var nm = body.querySelector('#iot-s-fn').value.trim(), u = body.querySelector('#iot-s-fu').value.trim();
-      IOT.toast((await IOT.data.addUserFont(nm, u)) ? ('字库《' + nm + '》已启用') : '请填写简称与有效编号/链接');
+      IOT.toast((await IOT.data.addUserFont(nm, u)) ? ('字库《' + nm + '》已启用') : '请填简称与有效编号/链接');
     };
     body.querySelector('#iot-s-saveall').onclick = function () { syncInputsToSettings(); IOT.toast('全部设置已保存生效！'); };
     body.querySelector('#iot-s-rfab').onclick = IOT.resetFabPos;
     body.querySelector('#iot-s-exp').onclick = function () {
       var blob = new Blob([JSON.stringify({ plugin: 'InkOfTime', version: IOT.VERSION, items: IOT.data.getVault(), studios: IOT.data.getStudios(), musicAlbums: IOT.data.getMusicAlbums() }, null, 2)], { type: 'application/json' });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'InkOfTime_v2.2_Backup.json'; a.click();
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'InkOfTime_v2.3_Backup.json'; a.click();
     };
     body.querySelector('#iot-s-imp').onclick = function () { body.querySelector('#iot-s-imp-file').click(); };
     body.querySelector('#iot-s-imp-file').onchange = function (e) {
@@ -923,7 +800,7 @@
           });
           if (Array.isArray(p.studios)) await IOT.data.saveStudiosAsync(p.studios.concat(IOT.data.getStudios()));
           if (Array.isArray(p.musicAlbums)) await IOT.data.saveMusicAlbumsAsync(p.musicAlbums);
-          await IOT.data.saveVaultAsync(cur); IOT.toast('只读搬家完成：新导入 ' + n + ' 条藏笺');
+          await IOT.data.saveVaultAsync(cur); IOT.toast('新导入 ' + n + ' 条藏笺');
         } catch (_) { IOT.toast('JSON 解析失败'); }
       };
       rd.readAsText(f);
@@ -931,7 +808,6 @@
     body.querySelector('#iot-s-slice').onclick = function () { body.querySelector('#iot-s-slice-file').click(); };
     body.querySelector('#iot-s-slice-file').onchange = async function (e) {
       var f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
-      IOT.toast('正在净边抠底并打包 6 枚原画图标...');
       await IOT.data.sliceSixGridSpriteSheetToIconsJs(f); IOT.toast('新版 iot_icons.js 已生成！');
     };
   }
@@ -949,8 +825,7 @@
   function mountHubShell() {
     var root = document.getElementById('iot-root');
     if (!root || document.getElementById('iot-hub-overlay')) return;
-    var ov = document.createElement('div');
-    ov.id = 'iot-hub-overlay'; ov.className = 'iot-fullscreen-overlay';
+    var ov = document.createElement('div'); ov.id = 'iot-hub-overlay'; ov.className = 'iot-fullscreen-overlay';
     ov.innerHTML =
       '<div class="iot-topbar-38">' +
         '<div style="display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--iot-accent);">' + IOT.svg('nib', 16) + '<span>时光之墨</span><span style="font-size:10.5px;opacity:0.75;">v' + IOT.VERSION + '</span></div>' +
@@ -964,10 +839,9 @@
         '<button type="button" class="iot-dock-item" data-htab="settings">' + IOT.svg('settings', 16) + '<span>设置</span></button></div></div>';
 
     root.appendChild(ov);
-
     ov.querySelector('#iot-hub-theme-slot').appendChild(IOT.data.createSearchDropdown(
       IOT.data.UI_THEMES.map(function (t) { return { value: t.id, label: t.name, short: t.name.split('·')[1].trim(), swatch: t.fg }; }),
-      IOT.settings.theme, function (v) { IOT.data.applyTheme(v); if (hubTab === 'play') renderHubBody(); }, '主题'
+      IOT.settings.theme, function (v) { IOT.data.applyTheme(v); if (hubTab === 'play') setTimeout(renderHubBody, 30); }, '主题'
     ));
 
     ov.querySelector('#iot-hub-close').onclick = function () { ov.classList.remove('is-open'); };
@@ -977,20 +851,17 @@
     ov.querySelector('#iot-hub-body').addEventListener('click', async function (e) {
       var vo = e.target.closest('[data-vc-open]'); if (vo) { openClipViewer(vo.getAttribute('data-vc-open')); return; }
       var vr = e.target.closest('[data-vc-read]'); if (vr) { ov.classList.remove('is-open'); IOT.reader.openReader(vr.getAttribute('data-vc-read')); return; }
-      var vd = e.target.closest('[data-vc-del]');
-      if (vd) { var id = vd.getAttribute('data-vc-del'); await IOT.data.saveVaultAsync(IOT.data.getVault().filter(function (x) { return x.id !== id; })); renderHubBody(); return; }
+      var vd = e.target.closest('[data-vc-del]'); if (vd) { var id = vd.getAttribute('data-vc-del'); await IOT.data.saveVaultAsync(IOT.data.getVault().filter(function (x) { return x.id !== id; })); renderHubBody(); return; }
       var so = e.target.closest('[data-st-open]'); if (so) { ov.classList.remove('is-open'); IOT.canvas.openStudio(so.getAttribute('data-st-open')); return; }
-      var sd = e.target.closest('[data-st-del]');
-      if (sd) { var sid = sd.getAttribute('data-st-del'); await IOT.data.saveStudiosAsync(IOT.data.getStudios().filter(function (x) { return x.id !== sid; })); renderHubBody(); return; }
+      var sd = e.target.closest('[data-st-del]'); if (sd) { var sid = sd.getAttribute('data-st-del'); await IOT.data.saveStudiosAsync(IOT.data.getStudios().filter(function (x) { return x.id !== sid; })); renderHubBody(); return; }
       var pl = e.target.closest('[data-play]'); if (pl && IOT.games) { IOT.games.openGame(pl.getAttribute('data-play')); return; }
       var bp = e.target.closest('[data-bpos]');
       if (bp) {
         IOT.settings.floorBarPos = bp.getAttribute('data-bpos'); IOT.data.saveSettings();
         if (IOT.brush && IOT.brush.applyFloorBarPos) IOT.brush.applyFloorBarPos(IOT.settings.floorBarPos);
-        renderHubBody(); IOT.toast('楼层画笔栏已设为：' + bp.textContent); return;
+        renderHubBody(); IOT.toast('画笔栏已设为：' + bp.textContent); return;
       }
-      var fm = e.target.closest('[data-free-m]');
-      if (fm && IOT.brush) { IOT.brush.clearFloor(fm.getAttribute('data-free-m')); renderHubBody(); }
+      var fm = e.target.closest('[data-free-m]'); if (fm && IOT.brush) { IOT.brush.clearFloor(fm.getAttribute('data-free-m')); renderHubBody(); }
     });
   }
 
