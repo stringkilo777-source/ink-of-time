@@ -1,33 +1,16 @@
 /* =========================================================
-   时光之墨 · Ink of Time v2.2.0
-   11套全色相高定主题 · 底部双排防丢退出画笔坞 · 桌面级悬浮歌词 · 四大阅读版式
+   时光之墨 · Ink of Time v2.3.0
+   移除摩卡豆沙 · 默认暗金夜曲 · 精修古典青黛 · 硬锁防鬼影悬浮歌词 · 高定岁帖版式
    ========================================================= */
 
 :root,
-[data-iot-theme="dark-mocha"] {
-  --iot-bg: #141211;
-  --iot-panel: #1f1b1a;
-  --iot-card: #282322;
-  --iot-card-hover: #332c2a;
-  --iot-input-bg: #110e0e;
-  --iot-border: rgba(200, 150, 147, 0.24);
-  --iot-border-strong: rgba(200, 150, 147, 0.58);
-  --iot-accent: #c89693;
-  --iot-accent-soft: rgba(200, 150, 147, 0.16);
-  --iot-accent-text: #1c1312;
-  --iot-text: #eee4e0;
-  --iot-text-sub: #9e8e8a;
-  --iot-washi: #b88481;
-  --iot-shadow: 0 12px 34px rgba(0, 0, 0, 0.64);
-}
-
 [data-iot-theme="dark-gold"] {
   --iot-bg: #141210;
   --iot-panel: #1e1b18;
   --iot-card: #27231f;
   --iot-card-hover: #332e28;
   --iot-input-bg: #100e0c;
-  --iot-border: rgba(217, 179, 130, 0.25);
+  --iot-border: rgba(217, 179, 130, 0.26);
   --iot-border-strong: rgba(217, 179, 130, 0.62);
   --iot-accent: #d9b382;
   --iot-accent-soft: rgba(217, 179, 130, 0.16);
@@ -55,6 +38,24 @@
   --iot-shadow: 0 12px 34px rgba(0, 0, 0, 0.66);
 }
 
+/* 精修古典青黛：温润烟青松石底 + 清透天青月白强调色 */
+[data-iot-theme="dark-jade"] {
+  --iot-bg: #10191c;
+  --iot-panel: #162327;
+  --iot-card: #1d2e33;
+  --iot-card-hover: #253b41;
+  --iot-input-bg: #0b1214;
+  --iot-border: rgba(120, 194, 196, 0.26);
+  --iot-border-strong: rgba(120, 194, 196, 0.62);
+  --iot-accent: #78c2c4;
+  --iot-accent-soft: rgba(120, 194, 196, 0.16);
+  --iot-accent-text: #0a191a;
+  --iot-text: #e8f1f2;
+  --iot-text-sub: #90acb0;
+  --iot-washi: #5ea6a8;
+  --iot-shadow: 0 12px 34px rgba(0, 0, 0, 0.64);
+}
+
 [data-iot-theme="dark-cinnabar"] {
   --iot-bg: #141212;
   --iot-panel: #1e1b1b;
@@ -70,23 +71,6 @@
   --iot-text-sub: #a39693;
   --iot-washi: #c95436;
   --iot-shadow: 0 12px 34px rgba(0, 0, 0, 0.66);
-}
-
-[data-iot-theme="dark-jade"] {
-  --iot-bg: #0c1618;
-  --iot-panel: #122124;
-  --iot-card: #192c30;
-  --iot-card-hover: #21383d;
-  --iot-input-bg: #081012;
-  --iot-border: rgba(74, 184, 166, 0.26);
-  --iot-border-strong: rgba(74, 184, 166, 0.62);
-  --iot-accent: #4ab8a6;
-  --iot-accent-soft: rgba(74, 184, 166, 0.16);
-  --iot-accent-text: #081a17;
-  --iot-text: #e6f2f1;
-  --iot-text-sub: #8caab0;
-  --iot-washi: #3c9c8c;
-  --iot-shadow: 0 12px 34px rgba(0, 0, 0, 0.64);
 }
 
 [data-iot-theme="dark-nightblue"] {
@@ -181,13 +165,13 @@
   --iot-card-hover: rgba(128, 128, 128, 0.25);
   --iot-input-bg: rgba(0, 0, 0, 0.28);
   --iot-border: var(--SmartThemeBorderColor, rgba(180, 180, 180, 0.25));
-  --iot-border-strong: var(--SmartThemeQuoteColor, #c89693);
-  --iot-accent: var(--SmartThemeQuoteColor, #c89693);
-  --iot-accent-soft: rgba(200, 150, 147, 0.16);
+  --iot-border-strong: var(--SmartThemeQuoteColor, #d9b382);
+  --iot-accent: var(--SmartThemeQuoteColor, #d9b382);
+  --iot-accent-soft: rgba(217, 179, 130, 0.16);
   --iot-accent-text: #181313;
   --iot-text: var(--SmartThemeBodyColor, #eeeeee);
   --iot-text-sub: var(--SmartThemeEmColor, #a5a5a5);
-  --iot-washi: #b88481;
+  --iot-washi: #c49e6c;
   --iot-shadow: 0 12px 34px rgba(0, 0, 0, 0.58);
 }
 
@@ -198,7 +182,7 @@ body.iot-draw-lock .swipe_right {
   opacity: 0.12 !important;
 }
 
-/* ---------- 楼层三明治图层 + 强制穿透全局字体的楼层字签 ---------- */
+/* ---------- 楼层画布与穿透字签 ---------- */
 #chat .mes .mes_text { position: relative; }
 
 .iot-floor-canvas {
@@ -211,10 +195,7 @@ body.iot-draw-lock .swipe_right {
   touch-action: none;
 }
 
-.iot-floor-canvas.is-active {
-  pointer-events: auto;
-  cursor: crosshair;
-}
+.iot-floor-canvas.is-active { pointer-events: auto; cursor: crosshair; }
 
 .iot-washi-layer,
 .iot-fnote-layer {
@@ -241,38 +222,16 @@ body.iot-draw-lock .swipe_right {
   transition: opacity 0.18s ease;
 }
 
-.iot-washi-tape[data-wstyle="dots"] {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.42) 1.5px, transparent 1.5px);
-  background-size: 9px 9px;
-}
-
-.iot-washi-tape[data-wstyle="stripe"] {
-  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.2) 0 4px, transparent 4px 8px);
-}
-
+.iot-washi-tape[data-wstyle="dots"] { background-image: radial-gradient(rgba(255, 255, 255, 0.42) 1.5px, transparent 1.5px); background-size: 9px 9px; }
+.iot-washi-tape[data-wstyle="stripe"] { background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.2) 0 4px, transparent 4px 8px); }
 .iot-washi-tape[data-wstyle="mosaic"] {
   clip-path: none;
-  background-image:
-    linear-gradient(45deg, rgba(0, 0, 0, 0.26) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(0, 0, 0, 0.26) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(0, 0, 0, 0.26) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(0, 0, 0, 0.26) 75%);
-  background-size: 10px 10px;
-  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+  background-image: linear-gradient(45deg, rgba(0,0,0,0.26) 25%, transparent 25%), linear-gradient(-45deg, rgba(0,0,0,0.26) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(0,0,0,0.26) 75%), linear-gradient(-45deg, transparent 75%, rgba(0,0,0,0.26) 75%);
+  background-size: 10px 10px; background-position: 0 0, 0 5px, 5px -5px, -5px 0;
 }
+.iot-washi-tape[data-wstyle="stamp"] { clip-path: none; background-color: var(--iot-panel); border: 1.5px solid var(--wt-bg); }
+.iot-washi-tape.is-peek { opacity: 0.14 !important; background-image: none !important; }
 
-.iot-washi-tape[data-wstyle="stamp"] {
-  clip-path: none;
-  background-color: var(--iot-panel);
-  border: 1.5px solid var(--wt-bg);
-}
-
-.iot-washi-tape.is-peek {
-  opacity: 0.14 !important;
-  background-image: none !important;
-}
-
-/* ★ 强制穿透全局字体美化插件的 * { font-family: ... !important } */
 #chat .mes .iot-floor-note,
 #chat .mes .iot-floor-note *,
 .iot-floor-note,
@@ -283,372 +242,220 @@ body.iot-draw-lock .swipe_right {
 }
 
 .iot-floor-note {
-  position: absolute;
-  max-width: 86%;
-  padding: 3px 7px;
-  border-radius: 5px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  word-break: break-word;
-  user-select: none;
-  touch-action: none;
-  pointer-events: none;
-  will-change: transform;
+  position: absolute; max-width: 86%; padding: 3px 7px; border-radius: 5px;
+  line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+  user-select: none; touch-action: none; pointer-events: none; will-change: transform;
 }
 
-body.iot-draw-lock .iot-floor-note {
-  pointer-events: auto;
-  cursor: move;
-  border: 1px dashed rgba(255, 255, 255, 0.32);
-}
+body.iot-draw-lock .iot-floor-note { pointer-events: auto; cursor: move; border: 1px dashed rgba(255, 255, 255, 0.32); }
 
-/* ---------- 楼层画笔栏：修复底部停靠溢出（双排自适应 + 醒目固定退出键） ---------- */
+/* ---------- 楼层画笔栏 ---------- */
 #iot-floor-bar {
-  position: fixed;
-  display: none;
-  gap: 3px;
-  padding: 7px 6px;
-  background: var(--iot-panel);
-  border: 1px solid var(--iot-border-strong);
-  box-shadow: var(--iot-shadow);
-  pointer-events: auto;
-  z-index: 2147483020;
-  scrollbar-width: none;
+  position: fixed; display: none; gap: 3px; padding: 7px 6px;
+  background: var(--iot-panel); border: 1px solid var(--iot-border-strong);
+  box-shadow: var(--iot-shadow); pointer-events: auto; z-index: 2147483020; scrollbar-width: none;
 }
-
 #iot-floor-bar::-webkit-scrollbar { display: none; }
+#iot-floor-bar[data-pos="left"] { left: 0; top: 50%; transform: translateY(-50%); flex-direction: column; max-height: 92vh; overflow-y: auto; border-left: 0; border-radius: 0 16px 16px 0; }
+#iot-floor-bar[data-pos="right"] { right: 0; top: 50%; transform: translateY(-50%); flex-direction: column; max-height: 92vh; overflow-y: auto; border-right: 0; border-radius: 16px 0 0 16px; }
+#iot-floor-bar[data-pos="bottom"] { left: 50%; bottom: 12px; transform: translateX(-50%); flex-direction: row; flex-wrap: wrap; justify-content: center; width: min(94vw, 316px); padding: 7px 8px; border-radius: 16px; }
+#iot-floor-bar [data-fa="exit"] { color: #f08282; background: rgba(240, 130, 130, 0.14); }
 
-#iot-floor-bar[data-pos="left"] {
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  flex-direction: column;
-  max-height: 92vh;
-  overflow-y: auto;
-  border-left: 0;
-  border-radius: 0 16px 16px 0;
-}
-
-#iot-floor-bar[data-pos="right"] {
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  flex-direction: column;
-  max-height: 92vh;
-  overflow-y: auto;
-  border-right: 0;
-  border-radius: 16px 0 0 16px;
-}
-
-#iot-floor-bar[data-pos="bottom"] {
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: center;
-  width: min(94vw, 316px);
-  padding: 7px 8px;
-  border-radius: 16px;
-}
-
-#iot-floor-bar [data-fa="exit"] {
-  color: #f08282;
-  background: rgba(240, 130, 130, 0.14);
-}
-
-/* ---------- 最高层级根容器、桌面级悬浮歌词与悬浮球 ---------- */
+/* ---------- 根容器与 ★ 硬锁几何防竖条鬼影的桌面级悬浮歌词 ---------- */
 #iot-root {
-  position: fixed;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  z-index: 2147483000;
-  pointer-events: none;
-  color: var(--iot-text);
+  position: fixed; left: 0; top: 0; width: 0; height: 0;
+  z-index: 2147483000; pointer-events: none; color: var(--iot-text);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-
 #iot-root * { box-sizing: border-box; }
 
 #iot-toast {
-  position: fixed;
-  top: 46px;
-  left: 50%;
-  transform: translateX(-50%) translateY(-10px);
-  padding: 6px 15px;
-  border-radius: 999px;
-  background: var(--iot-panel);
-  border: 1px solid var(--iot-border-strong);
-  color: var(--iot-accent);
-  font-size: 12px;
-  font-weight: 500;
-  box-shadow: var(--iot-shadow);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  z-index: 2147483095;
-  white-space: nowrap;
+  position: fixed; top: 46px; left: 50%; transform: translateX(-50%) translateY(-10px);
+  padding: 6px 15px; border-radius: 999px; background: var(--iot-panel);
+  border: 1px solid var(--iot-border-strong); color: var(--iot-accent);
+  font-size: 12px; font-weight: 500; box-shadow: var(--iot-shadow);
+  opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 2147483095; white-space: nowrap;
 }
+#iot-toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-#iot-toast.is-show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* 桌面级双行同步悬浮歌词挂件（支持拖动 + 锁定触摸穿透） */
 #iot-floating-lyrics {
-  position: fixed;
-  top: 56px;
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 220px;
-  max-width: min(88vw, 420px);
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(20, 18, 19, 0.78);
-  border: 1px solid var(--iot-border-strong);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  cursor: move;
-  z-index: 2147483080;
+  position: fixed !important;
+  top: 52px;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: auto !important;
+  min-width: 220px !important;
+  max-width: min(86vw, 430px) !important;
+  height: auto !important;
+  padding: 6px 10px !important;
+  border-radius: 999px !important;
+  background: rgba(20, 18, 19, 0.86) !important;
+  border: 1px solid var(--iot-border-strong) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52) !important;
+  display: none !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 7px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  pointer-events: auto !important;
+  touch-action: none !important;
+  user-select: none !important;
+  z-index: 2147483082 !important;
 }
 
-#iot-floating-lyrics.is-show { display: flex; }
+#iot-floating-lyrics.is-show { display: flex !important; }
 
 #iot-floating-lyrics.is-locked {
-  pointer-events: none;
-  background: rgba(20, 18, 19, 0.48);
-  border-color: transparent;
-  box-shadow: none;
+  pointer-events: none !important;
+  background: rgba(20, 18, 19, 0.50) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+#iot-lrc-grip {
+  color: rgba(255, 255, 255, 0.5);
+  display: inline-flex;
+  align-items: center;
+  cursor: move;
+  flex-shrink: 0;
 }
 
 #iot-floating-lyrics .iot-lrc-lines {
-  flex: 1;
-  min-width: 0;
-  text-align: center;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  text-align: center !important;
+  overflow: hidden !important;
 }
 
 #iot-lrc-cur {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--iot-accent);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--iot-accent) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 #iot-lrc-nxt {
-  font-size: 11px;
-  color: rgba(240, 235, 235, 0.72);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 11px !important;
+  color: rgba(240, 235, 235, 0.72) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
-#iot-lrc-lock {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(0, 0, 0, 0.35);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+#iot-lrc-nxt:empty { display: none !important; }
+
+#iot-lrc-lock,
+#iot-lrc-close {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  background: rgba(0, 0, 0, 0.4) !important;
+  color: #fff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
   pointer-events: auto !important;
-  flex-shrink: 0;
-  padding: 0;
+  flex-shrink: 0 !important;
+  padding: 0 !important;
 }
 
+#iot-lrc-close { color: #ff9b9b !important; }
+
+/* ---------- 悬浮球与快捷菜单 ---------- */
 #iot-fab {
-  position: fixed;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--iot-panel);
-  border: 1.5px solid var(--iot-border-strong);
-  color: var(--iot-accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: var(--iot-shadow);
-  user-select: none;
-  touch-action: none;
-  cursor: pointer;
-  pointer-events: auto;
-  overflow: hidden;
+  position: fixed; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--iot-panel); border: 1.5px solid var(--iot-border-strong);
+  color: var(--iot-accent); display: flex; align-items: center; justify-content: center;
+  box-shadow: var(--iot-shadow); user-select: none; touch-action: none;
+  cursor: pointer; pointer-events: auto; overflow: hidden;
   transition: transform 0.14s ease, opacity 0.22s ease;
 }
-
 #iot-fab.is-snapped { opacity: 0.74; }
 #iot-fab:active { transform: scale(0.91); }
 #iot-fab img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 
 #iot-quick-menu {
-  position: fixed;
-  display: none;
-  flex-direction: column;
-  gap: 3px;
-  padding: 6px;
-  min-width: 138px;
-  background: var(--iot-panel);
-  border: 1px solid var(--iot-border-strong);
-  border-radius: 14px;
-  box-shadow: var(--iot-shadow);
-  pointer-events: auto;
+  position: fixed; display: none; flex-direction: column; gap: 3px; padding: 6px;
+  min-width: 138px; background: var(--iot-panel); border: 1px solid var(--iot-border-strong);
+  border-radius: 14px; box-shadow: var(--iot-shadow); pointer-events: auto;
 }
-
 #iot-quick-menu.is-open { display: flex; }
 
 .iot-q-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 11px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--iot-text);
-  font-size: 12.5px;
-  white-space: nowrap;
-  cursor: pointer;
-  text-align: left;
+  display: flex; align-items: center; gap: 8px; padding: 8px 11px; border: 0;
+  border-radius: 9px; background: transparent; color: var(--iot-text);
+  font-size: 12.5px; white-space: nowrap; cursor: pointer; text-align: left;
 }
-
 .iot-q-item svg { color: var(--iot-accent); flex-shrink: 0; }
 .iot-q-item:hover, .iot-q-item:active { background: var(--iot-accent-soft); }
 
-/* ---------- Portal 全局浮层下拉框 ---------- */
-#iot-root .iot-custom-dd { display: inline-block; min-width: 88px; }
+/* ---------- Portal 全局浮层下拉框与横向可滑状态槽 ---------- */
+#iot-root .iot-custom-dd { display: inline-block; min-width: 82px; flex-shrink: 0; }
 #iot-root .iot-custom-dd-btn {
-  width: 100% !important;
-  height: 29px !important;
-  padding: 0 9px !important;
-  border-radius: 6px !important;
-  background: var(--iot-input-bg) !important;
-  border: 1px solid var(--iot-border) !important;
-  color: var(--iot-text) !important;
-  font-size: 12px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 5px !important;
-  cursor: pointer !important;
+  width: 100% !important; height: 28px !important; padding: 0 8px !important;
+  border-radius: 6px !important; background: var(--iot-input-bg) !important;
+  border: 1px solid var(--iot-border) !important; color: var(--iot-text) !important;
+  font-size: 11.5px !important; display: inline-flex !important; align-items: center !important;
+  justify-content: space-between !important; gap: 4px !important; cursor: pointer !important;
   white-space: nowrap !important;
 }
 
 #iot-portal-dd-menu {
-  position: fixed !important;
-  width: 224px;
-  max-height: 260px;
-  overflow-y: auto !important;
-  touch-action: pan-y !important;
-  background: var(--iot-panel) !important;
-  border: 1.5px solid var(--iot-accent) !important;
-  border-radius: 10px !important;
-  padding: 7px !important;
-  display: none;
-  flex-direction: column !important;
-  gap: 3px;
-  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.85) !important;
-  pointer-events: auto !important;
+  position: fixed !important; width: 224px; max-height: 260px; overflow-y: auto !important;
+  touch-action: pan-y !important; background: var(--iot-panel) !important;
+  border: 1.5px solid var(--iot-accent) !important; border-radius: 10px !important;
+  padding: 7px !important; display: none; flex-direction: column !important; gap: 3px;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.85) !important; pointer-events: auto !important;
   z-index: 2147483088 !important;
 }
-
 #iot-portal-dd-menu.is-open { display: flex !important; }
 
 .iot-custom-dd-opt {
-  padding: 7px 10px !important;
-  border-radius: 6px !important;
-  font-size: 12.5px !important;
-  color: var(--iot-text) !important;
-  background: transparent !important;
-  border: 0 !important;
-  display: flex !important;
-  justify-content: space-between !important;
-  align-items: center !important;
-  cursor: pointer !important;
-  text-align: left !important;
-  flex-shrink: 0;
+  padding: 7px 10px !important; border-radius: 6px !important; font-size: 12.5px !important;
+  color: var(--iot-text) !important; background: transparent !important; border: 0 !important;
+  display: flex !important; justify-content: space-between !important; align-items: center !important;
+  cursor: pointer !important; text-align: left !important; flex-shrink: 0;
 }
-
-.iot-custom-dd-opt.is-on,
-.iot-custom-dd-opt:hover {
-  background: var(--iot-card-hover) !important;
-  color: var(--iot-accent) !important;
-  font-weight: 600 !important;
-}
+.iot-custom-dd-opt.is-on, .iot-custom-dd-opt:hover { background: var(--iot-card-hover) !important; color: var(--iot-accent) !important; font-weight: 600 !important; }
 
 #iot-root .iot-wps-ribbon {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  overflow-x: auto !important;
-  scrollbar-width: none !important;
-  align-items: center !important;
-  gap: 5px !important;
-  width: 100% !important;
+  display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important; scrollbar-width: none !important;
+  align-items: center !important; gap: 5px !important; width: 100% !important; padding-right: 8px !important;
 }
-
 #iot-root .iot-wps-ribbon::-webkit-scrollbar { display: none; }
 
 #iot-root button.iot-wps-slot {
-  appearance: none !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 4px !important;
-  height: 28px !important;
-  padding: 0 9px !important;
-  border-radius: 6px !important;
-  background: var(--iot-input-bg) !important;
-  border: 1px solid var(--iot-border) !important;
-  color: var(--iot-text) !important;
-  font-size: 11.5px !important;
-  white-space: nowrap !important;
-  cursor: pointer !important;
-  flex-shrink: 0 !important;
+  appearance: none !important; display: inline-flex !important; align-items: center !important;
+  justify-content: space-between !important; gap: 4px !important; height: 28px !important;
+  padding: 0 8px !important; border-radius: 6px !important; background: var(--iot-input-bg) !important;
+  border: 1px solid var(--iot-border) !important; color: var(--iot-text) !important;
+  font-size: 11.5px !important; white-space: nowrap !important; cursor: pointer !important; flex-shrink: 0 !important;
 }
-
 #iot-root button.iot-wps-slot.is-open,
 #iot-root button.iot-wps-slot.is-active {
-  border: 1.5px solid var(--iot-accent) !important;
-  color: var(--iot-accent) !important;
-  background: var(--iot-accent-soft) !important;
-  font-weight: 600 !important;
+  border: 1.5px solid var(--iot-accent) !important; color: var(--iot-accent) !important;
+  background: var(--iot-accent-soft) !important; font-weight: 600 !important;
 }
 
 .iot-wps-popover {
-  position: fixed !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  width: min(94vw, 440px) !important;
-  max-height: 68vh !important;
-  overflow-y: auto !important;
-  background: var(--iot-panel) !important;
-  border: 1.5px solid var(--iot-accent) !important;
-  border-radius: 12px !important;
-  padding: 12px !important;
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.85) !important;
-  display: none;
-  flex-direction: column !important;
-  gap: 8px !important;
-  pointer-events: auto !important;
-  z-index: 2147483060 !important;
+  position: fixed !important; left: 50% !important; transform: translateX(-50%) !important;
+  width: min(94vw, 440px) !important; max-height: 68vh !important; overflow-y: auto !important;
+  background: var(--iot-panel) !important; border: 1.5px solid var(--iot-accent) !important;
+  border-radius: 12px !important; padding: 12px !important; box-shadow: 0 16px 42px rgba(0, 0, 0, 0.85) !important;
+  display: none; flex-direction: column !important; gap: 8px !important;
+  pointer-events: auto !important; z-index: 2147483060 !important;
 }
 
-/* ---------- 字体必生效穿透锁 + 四大阅读版式风格（番茄 / 晋江 / Reeden / 古典线装） ---------- */
+/* ---------- 字体穿透锁 & 朱砂印章岁帖高定版式 ---------- */
 #iot-root .iot-stage-wrap {
   -webkit-font-smoothing: antialiased !important;
   text-rendering: optimizeLegibility !important;
@@ -666,7 +473,7 @@ body.iot-draw-lock .iot-floor-note {
 #iot-root .iot-stage-wrap .iot-prose-zone p,
 #iot-root .iot-stage-wrap .iot-prose-zone div:not(.iot-chrome-lock),
 #iot-root .iot-stage-wrap .iot-prose-zone blockquote,
-#iot-root .iot-stage-wrap .iot-prose-zone span:not(.iot-chrome-lock):not(.iot-custom-span):not(.iot-dialogue-span):not(.iot-vtitle-ch):not(.iot-drop-cap),
+#iot-root .iot-stage-wrap .iot-prose-zone span:not(.iot-chrome-lock):not(.iot-custom-span):not(.iot-dialogue-span):not(.iot-vtitle-ch):not(.iot-drop-cap):not(.iot-cinnabar-seal),
 #iot-root .iot-stage-wrap .iot-prose-zone em,
 #iot-root .iot-stage-wrap .iot-prose-zone strong {
   font-family: var(--iot-ff) !important;
@@ -686,318 +493,107 @@ body.iot-draw-lock .iot-floor-note {
   font-synthesis: none !important;
 }
 
-.iot-rd-style-reeden {
-  border: 1px solid var(--iot-page-border, rgba(140, 120, 110, 0.32));
-  padding: 20px 18px;
-  border-radius: 4px;
+.iot-cinnabar-seal {
+  display: inline-block;
+  padding: 2px 9px;
+  border: 1.5px solid #b83b32;
+  border-radius: 3px;
+  color: #b83b32 !important;
+  font-family: "KingHwaOldSong", "LXGW WenKai", serif !important;
+  font-size: 11px !important;
+  letter-spacing: 2px;
+  line-height: 1.35;
+  box-shadow: inset 0 0 0 1px rgba(184, 59, 50, 0.22);
 }
 
+.iot-rd-style-reeden { border: 1px solid var(--iot-page-border, rgba(140, 120, 110, 0.32)); padding: 22px 20px; border-radius: 4px; }
 .iot-rd-style-classic {
   border: 4px double var(--iot-page-border, rgba(140, 110, 95, 0.52));
-  padding: 22px 18px;
-  background-image: repeating-linear-gradient(90deg, transparent, transparent 38px, rgba(140, 110, 95, 0.07) 38px, rgba(140, 110, 95, 0.07) 39px);
+  padding: 22px 20px;
+  background-image: repeating-linear-gradient(90deg, transparent, transparent 42px, rgba(140, 110, 95, 0.06) 42px, rgba(140, 110, 95, 0.06) 43px);
 }
 
-.iot-rd-style-jjwxc .iot-prose-title {
-  border-left: 3.5px solid #3c996b;
-  padding-left: 10px;
-}
-
-/* 阅读器左右仿真翻页动画与可视翻页轻触钮 */
-@keyframes iot-page-slide-next {
-  from { opacity: 0.45; transform: translateX(26px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes iot-page-slide-prev {
-  from { opacity: 0.45; transform: translateX(-26px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-
+@keyframes iot-page-slide-next { from { opacity: 0.45; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes iot-page-slide-prev { from { opacity: 0.45; transform: translateX(-24px); } to { opacity: 1; transform: translateX(0); } }
 .iot-page-anim-next { animation: iot-page-slide-next 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
 .iot-page-anim-prev { animation: iot-page-slide-prev 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
 
-.iot-edge-turn-btn {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 30px;
-  height: 64px;
-  border-radius: 999px;
-  border: 1px solid var(--iot-border);
-  background: rgba(25, 22, 23, 0.22);
-  color: var(--iot-text-sub);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 7;
-  opacity: 0.55;
-  transition: opacity 0.15s ease, background 0.15s ease;
-}
-
-.iot-edge-turn-btn:hover,
-.iot-edge-turn-btn:active {
-  opacity: 1;
-  background: var(--iot-panel);
-  color: var(--iot-accent);
-}
-
-/* ---------- 玩伴游戏大厅圆角磨砂大卡 ---------- */
-.iot-game-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  max-width: 520px;
-  margin: 4px auto 16px;
-}
-
+/* ---------- 游戏大厅大卡 ---------- */
+.iot-game-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; max-width: 520px; margin: 4px auto 16px; }
 .iot-game-card {
-  background: var(--iot-card);
-  border: 1px solid var(--iot-border);
-  border-radius: 18px;
-  padding: 22px 12px 18px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 5px;
-  cursor: pointer;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-  transition: background 0.15s ease, border-color 0.15s ease;
+  background: var(--iot-card); border: 1px solid var(--iot-border); border-radius: 18px;
+  padding: 22px 12px 18px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; text-align: center; gap: 5px; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28); transition: background 0.15s ease, border-color 0.15s ease;
 }
+.iot-game-card:hover, .iot-game-card:active { background: var(--iot-card-hover); border-color: var(--iot-border-strong); }
+.iot-game-icon-slot { height: 102px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.iot-game-icon-slot img { height: 98px; width: auto; max-width: 126px; object-fit: contain; image-rendering: pixelated; display: block; }
+.iot-game-title { font-size: 16.5px; font-weight: 700; color: var(--iot-text); letter-spacing: 0.4px; }
+.iot-game-sub { font-size: 12px; color: var(--iot-text-sub); }
 
-.iot-game-card:hover,
-.iot-game-card:active {
-  background: var(--iot-card-hover);
-  border-color: var(--iot-border-strong);
-}
-
-.iot-game-icon-slot {
-  height: 102px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 4px;
-}
-
-.iot-game-icon-slot img {
-  height: 98px;
-  width: auto;
-  max-width: 126px;
-  object-fit: contain;
-  image-rendering: pixelated;
-  display: block;
-}
-
-.iot-game-title {
-  font-size: 16.5px;
-  font-weight: 700;
-  color: var(--iot-text);
-  letter-spacing: 0.4px;
-}
-
-.iot-game-sub {
-  font-size: 12px;
-  color: var(--iot-text-sub);
-}
-
-/* ---------- 通用精致按钮、细轨滑块与浮动笔盒 ---------- */
+/* ---------- 放大版直观宽幅画笔工坊盒 ---------- */
 .iot-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 29px;
-  padding: 0 10px;
-  border-radius: 6px;
-  border: 1px solid var(--iot-border);
-  background: var(--iot-card);
-  color: var(--iot-text);
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
-  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 29px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--iot-border);
+  background: var(--iot-card); color: var(--iot-text); font-size: 12px; white-space: nowrap; cursor: pointer; flex-shrink: 0;
 }
-
 .iot-btn:hover, .iot-btn:active { border-color: var(--iot-border-strong); background: var(--iot-card-hover); }
 .iot-btn.is-primary { background: var(--iot-accent); color: var(--iot-accent-text); border-color: transparent; font-weight: 600; }
 .iot-btn.is-danger { color: #e27878; border-color: rgba(226, 120, 120, 0.45); }
 
 .iot-ic-btn {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 7px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--iot-text-sub);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
+  width: 30px; height: 30px; padding: 0; border-radius: 7px; border: 1px solid transparent;
+  background: transparent; color: var(--iot-text-sub); display: inline-flex;
+  align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
 }
-
-.iot-ic-btn:hover, .iot-ic-btn.is-on {
-  color: var(--iot-accent);
-  background: var(--iot-accent-soft);
-  border-color: var(--iot-border-strong);
-}
+.iot-ic-btn:hover, .iot-ic-btn.is-on { color: var(--iot-accent); background: var(--iot-accent-soft); border-color: var(--iot-border-strong); }
 
 .iot-input {
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 6px;
-  border: 1px solid var(--iot-border);
-  background: var(--iot-input-bg);
-  color: var(--iot-text);
-  font-size: 12px;
-  outline: none;
-  min-width: 0;
+  height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--iot-border);
+  background: var(--iot-input-bg); color: var(--iot-text); font-size: 12px; outline: none; min-width: 0;
 }
-
 .iot-input:focus { border-color: var(--iot-accent); }
 
 .iot-slim-range {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 3px;
-  border-radius: 3px;
-  background: var(--iot-border-strong);
-  outline: none;
-  cursor: pointer;
-  min-width: 0;
+  -webkit-appearance: none; appearance: none; height: 4px; border-radius: 4px;
+  background: var(--iot-border-strong); outline: none; cursor: pointer; min-width: 0;
 }
-
 .iot-slim-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--iot-accent);
-  border: 1.5px solid #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--iot-accent); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
 .iot-pro-brush-box {
   position: fixed;
-  width: 282px;
-  max-height: 76vh;
+  width: min(92vw, 340px);
+  max-height: 80vh;
   overflow-y: auto;
-  padding: 10px;
+  padding: 12px;
   background: #18181b;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 12px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.88);
   display: none;
   flex-direction: column !important;
-  gap: 7px;
+  gap: 8px;
   pointer-events: auto;
   z-index: 2147483070;
 }
-
 .iot-pro-brush-box.is-open { display: flex !important; }
 
-.iot-pro-brush-card {
-  background: #232327;
-  border: 1.5px solid transparent;
-  border-radius: 8px;
-  padding: 6px 9px;
-  cursor: pointer;
-}
+.iot-pro-brush-card { background: #232327; border: 1.5px solid transparent; border-radius: 9px; padding: 7px 10px; cursor: pointer; }
+.iot-pro-brush-card.is-on { border-color: var(--iot-accent); background: #2e292b; }
 
-.iot-pro-brush-card.is-on {
-  border-color: var(--iot-accent);
-  background: #2c282c;
-}
-
-/* ---------- 全屏工作区外壳 & 陪聊悬浮桌宠 ---------- */
-.iot-fullscreen-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--iot-bg);
-  display: none;
-  flex-direction: column;
-  pointer-events: auto;
-  z-index: 2147483010;
-}
-
+/* ---------- 全屏外壳 ---------- */
+.iot-fullscreen-overlay { position: fixed; inset: 0; background: var(--iot-bg); display: none; flex-direction: column; pointer-events: auto; z-index: 2147483010; }
 .iot-fullscreen-overlay.is-open { display: flex; }
+.iot-topbar-38 { height: 40px; padding: 0 8px; background: var(--iot-panel); border-bottom: 1px solid var(--iot-border); display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; }
+.iot-dock-wrap { background: var(--iot-panel); border-top: 1px solid var(--iot-border); flex-shrink: 0; position: relative; }
+.iot-dock-sub { padding: 6px 8px; border-bottom: 1px solid var(--iot-border); display: flex; align-items: center; gap: 6px; }
+.iot-dock-main { height: 46px; display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 4px; }
+.iot-dock-item { border: 0; background: transparent; color: var(--iot-text-sub); font-size: 10.5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
+.iot-dock-item.is-on { color: var(--iot-accent); font-weight: 600; }
 
-.iot-topbar-38 {
-  height: 40px;
-  padding: 0 8px;
-  background: var(--iot-panel);
-  border-bottom: 1px solid var(--iot-border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.iot-dock-wrap {
-  background: var(--iot-panel);
-  border-top: 1px solid var(--iot-border);
-  flex-shrink: 0;
-  position: relative;
-}
-
-.iot-dock-sub {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--iot-border);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.iot-dock-main {
-  height: 46px;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  padding: 0 4px;
-}
-
-.iot-dock-item {
-  border: 0;
-  background: transparent;
-  color: var(--iot-text-sub);
-  font-size: 10.5px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  cursor: pointer;
-}
-
-.iot-dock-item.is-on {
-  color: var(--iot-accent);
-  font-weight: 600;
-}
-
-#iot-pet-widget {
-  position: fixed;
-  right: 16px;
-  bottom: 92px;
-  display: none;
-  align-items: flex-end;
-  gap: 8px;
-  pointer-events: auto;
-  z-index: 2147483035;
-}
-
-#iot-pet-bubble {
-  max-width: 210px;
-  padding: 8px 11px;
-  border-radius: 12px 12px 2px 12px;
-  background: var(--iot-panel);
-  border: 1px solid var(--iot-border-strong);
-  color: var(--iot-text);
-  font-size: 12px;
-  line-height: 1.5;
-  box-shadow: var(--iot-shadow);
-  display: none;
-}
+#iot-pet-widget { position: fixed; right: 16px; bottom: 92px; display: none; align-items: flex-end; gap: 8px; pointer-events: auto; z-index: 2147483035; }
+#iot-pet-bubble { max-width: 210px; padding: 8px 11px; border-radius: 12px 12px 2px 12px; background: var(--iot-panel); border: 1px solid var(--iot-border-strong); color: var(--iot-text); font-size: 12px; line-height: 1.5; box-shadow: var(--iot-shadow); display: none; }
